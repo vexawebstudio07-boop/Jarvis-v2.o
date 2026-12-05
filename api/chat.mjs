@@ -97,7 +97,7 @@ async function callGemini({ apiKey, message, history, language, model, signal })
 
   const error =
     lastStatus === 400 || lastStatus === 401 || lastStatus === 403
-      ? "Invalid Gemini API key in Netlify environment variables."
+      ? "Invalid Gemini API key in Vercel environment variables."
       : lastStatus === 429
       ? "Gemini rate limit reached. Please wait a moment and try again."
       : `Gemini API failed with status ${lastStatus}.`;
@@ -139,7 +139,7 @@ async function callOpenAICompat({ provider, endpoint, fallbackModels, apiKey, me
 
   const error =
     lastStatus === 401 || lastStatus === 403
-      ? `Invalid ${provider.toUpperCase()} API key in Netlify environment variables.`
+      ? `Invalid ${provider.toUpperCase()} API key in Vercel environment variables.`
       : lastStatus === 429
       ? `${provider.toUpperCase()} rate limit reached. Please wait a moment and try again.`
       : `${provider.toUpperCase()} API failed with status ${lastStatus}.`;
@@ -189,7 +189,7 @@ async function handler(req) {
     return new Response(
       JSON.stringify({
         error:
-          "AI backend is not configured. Add GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY in Netlify Environment Variables.",
+          "AI backend is not configured. Add GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY in Vercel Environment Variables.",
       }),
       { status: 503, headers: CORS_HEADERS }
     );
@@ -203,7 +203,7 @@ async function handler(req) {
     if (requestedProvider === "openrouter") {
       if (!openrouterKey) {
         return new Response(
-          JSON.stringify({ error: "OPENROUTER_API_KEY is not set in Netlify Environment Variables." }),
+          JSON.stringify({ error: "OPENROUTER_API_KEY is not set in Vercel Environment Variables." }),
           { status: 503, headers: CORS_HEADERS }
         );
       }
@@ -222,7 +222,7 @@ async function handler(req) {
     } else if (requestedProvider === "openai") {
       if (!openaiKey) {
         return new Response(
-          JSON.stringify({ error: "OPENAI_API_KEY is not set in Netlify Environment Variables." }),
+          JSON.stringify({ error: "OPENAI_API_KEY is not set in Vercel Environment Variables." }),
           { status: 503, headers: CORS_HEADERS }
         );
       }
@@ -240,7 +240,7 @@ async function handler(req) {
     } else if (requestedProvider === "groq") {
       if (!groqKey) {
         return new Response(
-          JSON.stringify({ error: "GROQ_API_KEY is not set in Netlify Environment Variables." }),
+          JSON.stringify({ error: "GROQ_API_KEY is not set in Vercel Environment Variables." }),
           { status: 503, headers: CORS_HEADERS }
         );
       }
@@ -258,7 +258,7 @@ async function handler(req) {
     } else if (requestedProvider === "gemini") {
       if (!geminiKey) {
         return new Response(
-          JSON.stringify({ error: "GEMINI_API_KEY is not set in Netlify Environment Variables." }),
+          JSON.stringify({ error: "GEMINI_API_KEY is not set in Vercel Environment Variables." }),
           { status: 503, headers: CORS_HEADERS }
         );
       }
@@ -328,9 +328,8 @@ async function handler(req) {
   } finally {
     clearTimeout(timeout);
   }
-};
+}
 
 export async function GET(request) { return handler(request); }
 export async function POST(request) { return handler(request); }
 export async function OPTIONS(request) { return handler(request); }
-

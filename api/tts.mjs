@@ -109,9 +109,8 @@ async function handler(req) {
   } finally {
     clearTimeout(timeout);
   }
-};
+}
 
 export async function GET(request) { return handler(request); }
 export async function POST(request) { return handler(request); }
 export async function OPTIONS(request) { return handler(request); }
-

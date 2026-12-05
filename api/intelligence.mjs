@@ -43,7 +43,7 @@ async function handleParallelMinds({ query, memories, language }) {
   const avail = getConfiguredProviders();
   const minds = selectMinds(avail);
   if (!minds.length) {
-    return { ok: false, status: 503, error: "No AI provider configured in Netlify Environment Variables." };
+    return { ok: false, status: 503, error: "No AI provider configured in Vercel Environment Variables." };
   }
 
   const memoryContext = memories.length
@@ -354,9 +354,8 @@ async function handler(req) {
   }
 
   return new Response(JSON.stringify(result), { status: 200, headers: CORS_HEADERS });
-};
+}
 
 export async function GET(request) { return handler(request); }
 export async function POST(request) { return handler(request); }
 export async function OPTIONS(request) { return handler(request); }
-export default handler;
