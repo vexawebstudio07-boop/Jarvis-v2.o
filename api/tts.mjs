@@ -114,4 +114,4 @@ async function handler(req) {
 export async function GET(request) { return handler(request); }
 export async function POST(request) { return handler(request); }
 export async function OPTIONS(request) { return handler(request); }
-export default handler;
+
