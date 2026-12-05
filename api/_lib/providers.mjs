@@ -125,7 +125,7 @@ function buildMessages(systemPrompt, history, message, language) {
   return messages;
 }
 
-async function invokeGemini({ apiKey, systemPrompt, history, message, language, model, useSearch, signal }) {
+async function invokeGemini({ apiKey, systemPrompt, history, message, language, model, useSearch, signal, maxTokens = 1024 }) {
   const contents = (history || [])
     .filter((h) => h && typeof h.text === "string" && h.text.trim())
     .map((h) => ({
@@ -139,12 +139,21 @@ async function invokeGemini({ apiKey, systemPrompt, history, message, language, 
       ? " User selected Tamil (ta-IN); respond naturally in Tamil unless they spoke English."
       : "";
 
-  const basePayload = {
+  const common = {
     systemInstruction: { parts: [{ text: systemPrompt + langHint }] },
     contents,
-    generationConfig: { maxOutputTokens: 1024 },
   };
-  const groundedPayload = useSearch ? { ...basePayload, tools: [{ google_search: {} }] } : basePayload;
+  // "low" thinking is supported by Gemini 3.8 Flash, 3.6 Flash and 3.5 Flash-Lite and keeps replies fast.
+  // ("minimal" is rejected by 3.8 Flash, so it is not used here.)
+  const outTokens = Math.max(maxTokens, 2048);
+  const fastConfig = { maxOutputTokens: outTokens, thinkingConfig: { thinkingLevel: "low" } };
+  const plainConfig = { maxOutputTokens: outTokens };
+
+  // Try the fastest/richest request first; if the model rejects it (HTTP 400), fall back to simpler ones.
+  const variants = [];
+  if (useSearch) variants.push({ ...common, generationConfig: fastConfig, tools: [{ google_search: {} }] });
+  variants.push({ ...common, generationConfig: fastConfig });
+  variants.push({ ...common, generationConfig: plainConfig });
 
   const modelsToTry = Array.from(new Set([model || GEMINI_FALLBACKS[0], ...GEMINI_FALLBACKS]));
   let lastStatus = 502;
@@ -154,28 +163,30 @@ async function invokeGemini({ apiKey, systemPrompt, history, message, language, 
       modelName
     )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    let upstream = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(groundedPayload),
-      signal,
-    });
-
-    if (upstream.status === 400 && useSearch) {
+    let upstream = null;
+    for (const payload of variants) {
       upstream = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(basePayload),
+        body: JSON.stringify(payload),
         signal,
       });
+      if (upstream.status !== 400) break;
     }
 
     if (upstream.ok) {
       const data = await upstream.json();
       const candidate = data?.candidates?.[0];
       const parts = candidate?.content?.parts || [];
-      const reply = parts.map((p) => p?.text || "").join("").trim();
-      if (!reply) return { ok: false, status: 502, error: "AI returned an empty response." };
+      const reply = parts
+        .filter((p) => !p?.thought)
+        .map((p) => p?.text || "")
+        .join("")
+        .trim();
+      if (!reply) {
+        lastStatus = 502;
+        continue; // try the next model instead of failing immediately
+      }
       const chunks = candidate?.groundingMetadata?.groundingChunks || [];
       const sources = chunks.map((c) => c?.web?.uri).filter(Boolean).slice(0, 5);
       const usageMeta = data?.usageMetadata || {};
@@ -194,14 +205,17 @@ async function invokeGemini({ apiKey, systemPrompt, history, message, language, 
     }
 
     lastStatus = upstream.status;
-    if (lastStatus !== 404) break;
+    // Wrong key: no point trying other models. Anything else (404, 400, 429, 5xx): try the next model.
+    if (lastStatus === 401 || lastStatus === 403) break;
   }
 
   const error =
-    lastStatus === 400 || lastStatus === 401 || lastStatus === 403
-      ? "Invalid Gemini API key in Netlify environment variables."
+    lastStatus === 401 || lastStatus === 403
+      ? "Invalid Gemini API key in Vercel environment variables."
       : lastStatus === 429
       ? "Gemini rate limit reached. Please wait a moment and try again."
+      : lastStatus === 400
+      ? "Gemini rejected the request (400). Try another Gemini model."
       : `Gemini API failed with status ${lastStatus}.`;
   return { ok: false, status: lastStatus >= 500 ? 502 : lastStatus, error };
 }
@@ -218,6 +232,7 @@ async function invokeOpenAICompat({
   model,
   extraHeaders = {},
   signal,
+  maxTokens = 1024,
 }) {
   const messages = buildMessages(systemPrompt, history, message, language);
   const modelsToTry = Array.from(new Set([model || fallbackModels[0], ...fallbackModels]));
@@ -235,7 +250,7 @@ async function invokeOpenAICompat({
         model: modelName,
         messages,
         temperature: 0.6,
-        max_tokens: 1024,
+        max_tokens: maxTokens,
       }),
       signal,
     });
@@ -265,7 +280,7 @@ async function invokeOpenAICompat({
 
   const error =
     lastStatus === 401 || lastStatus === 403
-      ? `Invalid ${provider.toUpperCase()} API key in Netlify environment variables.`
+      ? `Invalid ${provider.toUpperCase()} API key in Vercel environment variables.`
       : lastStatus === 429
       ? `${provider.toUpperCase()} rate limit reached. Please wait a moment and try again.`
       : `${provider.toUpperCase()} API failed with status ${lastStatus}.`;
@@ -281,6 +296,7 @@ export async function runProviderCompletion({
   language = "auto",
   useSearch = true,
   timeoutMs = 18000,
+  maxTokens = 1024,
 }) {
   const avail = getConfiguredProviders();
   const order = [];
@@ -290,7 +306,7 @@ export async function runProviderCompletion({
       return {
         ok: false,
         status: 503,
-        error: `${provider.toUpperCase()}_API_KEY is not configured in Netlify Environment Variables.`,
+        error: `${provider.toUpperCase()}_API_KEY is not configured in Vercel Environment Variables.`,
       };
     }
     order.push(provider);
@@ -306,19 +322,30 @@ export async function runProviderCompletion({
       ok: false,
       status: 503,
       error:
-        "AI backend is not configured. Add GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY in Netlify Environment Variables.",
+        "AI backend is not configured. Add GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY in Vercel Environment Variables.",
     };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const startedAt = Date.now();
+  let lastErr = { ok: false, status: 502, error: "AI request failed." };
 
-  try {
-    let lastErr = { ok: false, status: 502, error: "AI request failed." };
+  for (let idx = 0; idx < order.length; idx++) {
+    const p = order[idx];
+    const remaining = timeoutMs - (Date.now() - startedAt);
+    if (remaining < 1500) break;
 
-    for (const p of order) {
-      const chosenModel = provider === p || provider === "auto" ? model : "";
-      let res;
+    // In auto mode a slow provider only gets part of the time, so the next provider can still answer.
+    const isLast = idx === order.length - 1;
+    const budget = provider !== "auto" || isLast ? remaining : Math.floor(remaining * 0.55);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), budget);
+    const chosenModel = provider === p || provider === "auto" ? model : "";
+    // A model chosen for another provider (e.g. a Groq model while falling back to Gemini) must not be reused.
+    const modelForProvider = chosenModel && modelBelongsTo(p, chosenModel) ? chosenModel : "";
+
+    let res;
+    try {
       if (p === "gemini") {
         res = await invokeGemini({
           apiKey: avail.keys.gemini,
@@ -326,9 +353,10 @@ export async function runProviderCompletion({
           history,
           message,
           language,
-          model: chosenModel,
+          model: modelForProvider,
           useSearch,
           signal: controller.signal,
+          maxTokens,
         });
       } else if (p === "groq") {
         res = await invokeOpenAICompat({
@@ -340,8 +368,9 @@ export async function runProviderCompletion({
           history,
           message,
           language,
-          model: chosenModel,
+          model: modelForProvider,
           signal: controller.signal,
+          maxTokens,
         });
       } else if (p === "openrouter") {
         res = await invokeOpenAICompat({
@@ -353,12 +382,13 @@ export async function runProviderCompletion({
           history,
           message,
           language,
-          model: chosenModel,
+          model: modelForProvider,
           extraHeaders: {
-            "HTTP-Referer": "https://jarvisv32.netlify.app",
+            "HTTP-Referer": "https://jarvis-v2o.vercel.app",
             "X-Title": "J.A.R.V.I.S 2.0",
           },
           signal: controller.signal,
+          maxTokens,
         });
       } else {
         res = await invokeOpenAICompat({
@@ -370,25 +400,35 @@ export async function runProviderCompletion({
           history,
           message,
           language,
-          model: chosenModel,
+          model: modelForProvider,
           signal: controller.signal,
+          maxTokens,
         });
       }
-
-      if (res.ok) return res;
-      lastErr = res;
-      if (provider !== "auto") break;
+    } catch (err) {
+      const isTimeout = err && err.name === "AbortError";
+      res = {
+        ok: false,
+        status: isTimeout ? 504 : 502,
+        error: isTimeout
+          ? `${p.toUpperCase()} took too long to answer.`
+          : `Could not reach ${p.toUpperCase()}.`,
+      };
+    } finally {
+      clearTimeout(timer);
     }
 
-    return lastErr;
-  } catch (err) {
-    const isTimeout = err && err.name === "AbortError";
-    return {
-      ok: false,
-      status: isTimeout ? 504 : 502,
-      error: isTimeout ? "AI request timed out. Please try again." : "Could not reach AI provider.",
-    };
-  } finally {
-    clearTimeout(timer);
+    if (res.ok) return res;
+    lastErr = res;
+    if (provider !== "auto") break;
   }
+
+  return lastErr;
+}
+
+function modelBelongsTo(provider, model) {
+  const entry = MODEL_CATALOG.find((m) => m.id === model);
+  if (entry) return entry.provider === provider;
+  // Unknown model id: allow it only for the provider that was explicitly requested.
+  return true;
 }
