@@ -1,11 +1,8 @@
-import { getConfiguredProviders, runProviderCompletion } from "./_lib/providers.mjs";
+import { getConfiguredProviders, runProviderCompletion, streamProviderCompletion } from "./_lib/providers.mjs";
+import { routeAgent, runAgent } from "./_lib/agents.mjs";
+import { guard } from "./_lib/security.mjs";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-  "Content-Type": "application/json",
-};
+const MAX_TEXT_CHARS = 4000;
 
 function parseJsonBlock(text) {
   const cleaned = String(text || "").trim();
@@ -23,7 +20,7 @@ function parseJsonBlock(text) {
 
 function selectMinds(avail) {
   const pool = [];
-  if (avail.gemini) pool.push({ role: "Research Mind", provider: "gemini", model: "gemini-3.5-flash-lite" });
+  if (avail.gemini) pool.push({ role: "Research Mind", provider: "gemini", model: "gemini-3.8-flash" });
   if (avail.groq) pool.push({ role: "Technical Mind", provider: "groq", model: "openai/gpt-oss-120b" });
   if (avail.openrouter) pool.push({ role: "Creative Mind", provider: "openrouter", model: "openrouter/free" });
   if (avail.openai && pool.length < 3) pool.push({ role: "Analyst Mind", provider: "openai", model: "gpt-4o-mini" });
@@ -43,7 +40,7 @@ async function handleParallelMinds({ query, memories, language }) {
   const avail = getConfiguredProviders();
   const minds = selectMinds(avail);
   if (!minds.length) {
-    return { ok: false, status: 503, error: "No AI provider configured in Vercel Environment Variables." };
+    return { ok: false, status: 503, error: "No AI provider configured in the server environment variables." };
   }
 
   const memoryContext = memories.length
@@ -59,7 +56,7 @@ async function handleParallelMinds({ query, memories, language }) {
         useSearch: false,
         systemPrompt: `You are ${m.role} inside VEXA INTELLIGENCE. Analyze the user's request concisely from your specialist perspective in 2-4 crisp bullet points. Never fabricate facts.${memoryContext}`,
         message: query,
-        timeoutMs: 15000,
+        timeoutMs: 7500,
       });
       return { role: m.role, provider: m.provider, model: res.model || m.model, ...res };
     })
@@ -104,7 +101,7 @@ async function handleParallelMinds({ query, memories, language }) {
     useSearch: false,
     systemPrompt: "Synthesize and verify multi-mind analyses into strict JSON only.",
     message: synthPrompt,
-    timeoutMs: 8000,
+    timeoutMs: 4200,
   });
 
   const parsed = synth.ok ? parseJsonBlock(synth.reply) : null;
@@ -146,7 +143,7 @@ async function handleWhatIf({ scenario, assumptions, language }) {
     useSearch: false,
     systemPrompt: "You are the What If Engine inside VEXA INTELLIGENCE. Respond with valid JSON only.",
     message: prompt,
-    timeoutMs: 15000,
+    timeoutMs: 7500,
   });
 
   if (!res.ok) return res;
@@ -209,7 +206,7 @@ async function handleMissionPlan({ objective, memories, language }) {
     useSearch: false,
     systemPrompt: "You are Mission Control inside VEXA INTELLIGENCE. Respond with valid JSON only.",
     message: prompt,
-    timeoutMs: 15000,
+    timeoutMs: 7500,
   });
 
   if (!res.ok) return res;
@@ -261,7 +258,7 @@ async function handleShadowScan({ projects, missions, memories, permissions, lan
     useSearch: false,
     systemPrompt: "You are Shadow Mode inside VEXA INTELLIGENCE. Never invent facts not in the provided context. Respond with JSON only.",
     message: prompt,
-    timeoutMs: 15000,
+    timeoutMs: 7500,
   });
 
   if (!res.ok) return res;
@@ -277,152 +274,11 @@ async function handleShadowScan({ projects, missions, memories, permissions, lan
   };
 }
 
-// ---------- LIVE WEATHER (Open-Meteo, no API key needed) ----------
-const WEATHER_INTENT = /\b(weather|forecast|temperature|climate|vaanilai|veyil|mazhai)\b|வானிலை|மழை|வெயில்/i;
-const CITY_STOP = new Set([
-  "today", "now", "tomorrow", "tonight", "current", "currently", "right", "the", "what", "whats", "what's",
-  "how", "is", "are", "report", "like", "please", "tell", "me", "give", "show", "live", "latest", "outside",
-  "in", "at", "for", "of", "la", "ல", "ku", "க்கு", "enna", "epdi", "eppadi", "irukku", "iruku", "sollu", "pathi",
-  "weather", "forecast", "temperature", "vaanilai", "வானிலை", "a", "an", "and", "my", "city", "there",
-]);
-
-function extractCity(text) {
-  const t = String(text || "").replace(/[?!.,]/g, " ");
-  const patterns = [
-    /\b(?:weather|forecast|temperature|climate)\s+(?:in|at|for|of)\s+([A-Za-z\u0B80-\u0BFF][A-Za-z\u0B80-\u0BFF .'-]{1,40})/i,
-    /([A-Za-z\u0B80-\u0BFF][A-Za-z\u0B80-\u0BFF .'-]{1,40}?)\s+(?:la|ல|ku|க்கு)?\s*(?:weather|vaanilai|வானிலை|forecast|temperature)/i,
-  ];
-  for (const re of patterns) {
-    const m = t.match(re);
-    if (!m) continue;
-    const words = m[1].split(/\s+/).filter((w) => w && !CITY_STOP.has(w.toLowerCase()));
-    const city = words.slice(0, 3).join(" ").trim();
-    if (city.length >= 2) return city;
-  }
-  return "";
-}
-
-function weatherCodeText(code) {
-  if (code === 0) return "clear sky";
-  if (code === 1) return "mainly clear";
-  if (code === 2) return "partly cloudy";
-  if (code === 3) return "overcast";
-  if (code === 45 || code === 48) return "foggy";
-  if (code >= 51 && code <= 57) return "drizzle";
-  if (code >= 61 && code <= 67) return "rain";
-  if (code >= 71 && code <= 77) return "snow";
-  if (code >= 80 && code <= 82) return "rain showers";
-  if (code === 85 || code === 86) return "snow showers";
-  if (code === 95) return "thunderstorm";
-  if (code === 96 || code === 99) return "thunderstorm with hail";
-  return "unknown conditions";
-}
-
-async function fetchJsonWithTimeout(url, ms = 6000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ms);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function getLiveWeather(city) {
-  const geo = await fetchJsonWithTimeout(
-    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`
-  );
-  const place = geo?.results?.[0];
-  if (!place) return null;
-
-  const wx = await fetchJsonWithTimeout(
-    `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}` +
-      `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m` +
-      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
-      `&timezone=auto&forecast_days=3`
-  );
-  const c = wx?.current;
-  if (!c) return null;
-
-  const label = [place.name, place.admin1, place.country].filter(Boolean).join(", ");
-  const days = (wx.daily?.time || []).map((d, i) =>
-    `${d}: ${weatherCodeText(wx.daily.weather_code?.[i])}, ${wx.daily.temperature_2m_min?.[i]}°C to ${wx.daily.temperature_2m_max?.[i]}°C, rain chance ${wx.daily.precipitation_probability_max?.[i] ?? "n/a"}%`
-  );
-  return (
-    `Live weather for ${label} (Open-Meteo, local time ${c.time}):\n` +
-    `Now: ${weatherCodeText(c.weather_code)}, ${c.temperature_2m}°C (feels like ${c.apparent_temperature}°C), ` +
-    `humidity ${c.relative_humidity_2m}%, wind ${c.wind_speed_10m} km/h, precipitation ${c.precipitation} mm.\n` +
-    `Next days:\n${days.join("\n")}`
-  );
-}
-
-// ---------- WEBSITE BUILDER (one-page, self-contained HTML) ----------
-const SITE_SYSTEM_PROMPT =
-  "You are the Website Builder inside J.A.R.V.I.S (VEXA INTELLIGENCE), a senior front-end designer. " +
-  "Produce ONE complete, self-contained HTML5 file: <!DOCTYPE html> with inline <style> and inline <script> only. " +
-  "Rules: mobile-first and fully responsive; modern premium design with a consistent colour palette, good typography, " +
-  "spacing, smooth CSS animations and hover effects; semantic sections (hero, features/services, about, gallery or " +
-  "pricing if relevant, testimonials, contact/footer); real, specific copy that fits the request (no lorem ipsum); " +
-  "use the language the user asked for (English, Tamil or Tanglish). Do not use external images or JS libraries: " +
-  "use CSS gradients, inline SVG and emoji for visuals. A Google Fonts <link> is allowed. " +
-  "Contact forms must work without a backend (for example open a WhatsApp or mailto link from JavaScript). " +
-  "Output ONLY the raw HTML document, with no explanations and no markdown fences.";
-
-function extractHtml(reply) {
-  let t = String(reply || "").trim();
-  const fence = t.match(/```(?:html)?\s*([\s\S]*?)```/i);
-  if (fence && /<html|<!doctype/i.test(fence[1])) t = fence[1].trim();
-  else t = t.replace(/^```(?:html)?\s*/i, "");
-  const start = t.search(/<!doctype html|<html/i);
-  if (start === -1) return { html: "", truncated: false };
-  t = t.slice(start);
-  const endIdx = t.toLowerCase().lastIndexOf("</html>");
-  if (endIdx === -1) {
-    // Output was cut off: close the document so the preview still renders.
-    return { html: t + "\n</body>\n</html>", truncated: true };
-  }
-  return { html: t.slice(0, endIdx + 7), truncated: false };
-}
-
-async function handleBuildSite({ prompt, currentHtml, language, provider, model }) {
-  const canEdit = typeof currentHtml === "string" && currentHtml.length > 200 && currentHtml.length <= 45000;
-  const message = canEdit
-    ? `Here is the current page:\n\n${currentHtml}\n\nApply this change and return the COMPLETE updated HTML file:\n${prompt}`
-    : `Build this website: ${prompt}`;
-
-  const res = await runProviderCompletion({
-    provider,
-    model,
-    language,
-    useSearch: false,
-    systemPrompt: SITE_SYSTEM_PROMPT,
-    message,
-    maxTokens: 8192,
-    timeoutMs: 80000,
-  });
-  if (!res.ok) return res;
-
-  const { html, truncated } = extractHtml(res.reply);
-  if (!html) return { ok: false, status: 502, error: "The AI did not return a web page. Please try again or pick another model." };
-  return {
-    ok: true,
-    mode: "build_site",
-    html,
-    truncated,
-    provider: res.provider,
-    model: res.model,
-    usage: res.usage || {},
-  };
-}
-
 async function handler(req) {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
-  }
+  const g = guard(req, { methods: "POST, OPTIONS", bucket: "intelligence", limit: 60 });
+  if (g.response) return g.response;
+  const CORS_HEADERS = g.jsonHeaders;
+
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
@@ -457,16 +313,6 @@ async function handler(req) {
     const objective = typeof body?.objective === "string" ? body.objective.trim() : "";
     if (!objective) return new Response(JSON.stringify({ error: "Objective is required" }), { status: 400, headers: CORS_HEADERS });
     result = await handleMissionPlan({ objective, memories, language });
-  } else if (mode === "build_site") {
-    const prompt = typeof body?.prompt === "string" ? body.prompt.trim().slice(0, 2000) : "";
-    if (!prompt) return new Response(JSON.stringify({ error: "Describe the website you want." }), { status: 400, headers: CORS_HEADERS });
-    result = await handleBuildSite({
-      prompt,
-      currentHtml: typeof body?.currentHtml === "string" ? body.currentHtml : "",
-      language,
-      provider: typeof body?.provider === "string" ? body.provider : "auto",
-      model: typeof body?.model === "string" ? body.model : "",
-    });
   } else if (mode === "shadow_scan") {
     result = await handleShadowScan({
       projects: Array.isArray(body?.projects) ? body.projects : [],
@@ -479,59 +325,86 @@ async function handler(req) {
     // Unified VEXA Intelligence voice/command router
     const message = typeof body?.message === "string" ? body.message.trim() : "";
     if (!message) return new Response(JSON.stringify({ error: "Message is required" }), { status: 400, headers: CORS_HEADERS });
+    if (message.length > MAX_TEXT_CHARS) return new Response(JSON.stringify({ error: `Message is too long (max ${MAX_TEXT_CHARS} characters).` }), { status: 400, headers: CORS_HEADERS });
 
     const memBlock = memories.length
       ? `\nRelevant Knowledge Universe memory (verified user-stored only):\n${memories.slice(0, 5).map((m) => `- [${m.type}] ${m.title}: ${m.content}`).join("\n")}`
       : "";
+    const reqOpMode = typeof body?.operatingMode === "string" ? body.operatingMode.toUpperCase() : "AUTO";
+    const resolvedMode = ["ZYRON", "AION", "AUREX"].includes(reqOpMode) ? reqOpMode : routeAgent(message, { hasProject: false });
+    const modeHints = {
+      ZYRON: "Operating in ZYRON mode (fast everyday intelligence). Be concise, accurate, and conversational in 1-4 clear sentences without raw markdown symbols.",
+      AION: "Operating in AION mode (deep reasoning and research). Provide structured, thorough, well-reasoned analysis while clearly separating verified facts from assumptions.",
+      AUREX: "Operating in AUREX mode (coding and development). Provide precise technical guidance, clean code or debugging steps, and mention key edge cases.",
+    };
+    const unifiedPrompt =
+      `You are J.A.R.V.I.S, powered by VEXA INTELLIGENCE. ${modeHints[resolvedMode]} Reply in English, Tamil (தமிழ்), or Tanglish matching the user.` +
+      memBlock;
+    const reqProvider = typeof body?.provider === "string" ? body.provider : "auto";
+    const reqModel = typeof body?.model === "string" ? body.model : "";
+    const reqHistory = Array.isArray(body?.history) ? body.history : [];
+    const useSearch = resolvedMode === "AION" || /\b(weather|news|price|score|live|stock|forecast|latest news)\b/i.test(message);
 
-    let weatherBlock = "";
-    let weatherAskCity = false;
-    if (WEATHER_INTENT.test(message)) {
-      const city = extractCity(message);
-      if (city) {
-        const live = await getLiveWeather(city);
-        if (live) weatherBlock = `\n\nUse ONLY this live weather data to answer (do not invent numbers). Give a short spoken-style report with temperature, conditions, rain chance and one practical tip:\n${live}`;
-      } else {
-        weatherAskCity = true;
-      }
-    }
-
-    if (weatherAskCity) {
-      result = {
-        ok: true,
-        reply: language === "ta-IN"
-          ? "எந்த ஊரின் வானிலை வேண்டும்? ஊர் பெயரை சொல்லுங்கள்."
-          : "Which city's weather do you want? Please tell me the city name.",
-        provider: "vexa",
-        model: "weather",
+    if (body?.stream === true) {
+      const encoder = new TextEncoder();
+      const sseHeaders = {
+        ...g.headers,
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
       };
-    } else {
-      result = await runProviderCompletion({
-        provider: typeof body?.provider === "string" ? body.provider : "auto",
-        model: typeof body?.model === "string" ? body.model : "",
-        language,
-        history: Array.isArray(body?.history) ? body.history : [],
-        useSearch: !weatherBlock && /\b(today|news|weather|price|score|latest|search|live|current|2026)\b/i.test(message),
-        systemPrompt:
-          "You are J.A.R.V.I.S, powered by VEXA INTELLIGENCE. Respond conversationally in 1-4 clear sentences without raw markdown symbols so speech sounds natural. Reply in English, Tamil (தமிழ்), or Tanglish matching the user." +
-          memBlock +
-          weatherBlock,
-        message,
-        timeoutMs: 15000,
+      const stream = new ReadableStream({
+        async start(controller) {
+          const sendEvent = (obj) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+          try {
+            const res = await streamProviderCompletion({
+              provider: reqProvider,
+              model: reqModel,
+              language,
+              history: reqHistory,
+              useSearch,
+              systemPrompt: unifiedPrompt,
+              message,
+              timeoutMs: 24000,
+              signal: req.signal,
+              onChunk: (delta) => sendEvent({ delta }),
+            });
+            if (!res.ok) sendEvent({ error: res.error, status: res.status || 502 });
+            else sendEvent({ done: true, reply: res.reply, provider: res.provider, model: res.model, operatingMode: resolvedMode, sources: res.sources || [] });
+          } catch (err) {
+            sendEvent({ error: err?.message || "Stream failed" });
+          } finally {
+            controller.close();
+          }
+        },
       });
+      return new Response(stream, { status: 200, headers: sseHeaders });
     }
+
+    result = await runProviderCompletion({
+      provider: reqProvider,
+      model: reqModel,
+      language,
+      history: reqHistory,
+      useSearch,
+      systemPrompt: unifiedPrompt,
+      message,
+      timeoutMs: 20000,
+    });
+    if (result.ok) result.operatingMode = resolvedMode;
   }
 
   if (!result.ok) {
-    return new Response(JSON.stringify({ error: result.error }), {
+    return new Response(JSON.stringify({ error: result.error, diagnostics: result.diagnostics || null }), {
       status: result.status || 502,
       headers: CORS_HEADERS,
     });
   }
 
   return new Response(JSON.stringify(result), { status: 200, headers: CORS_HEADERS });
-}
+};
 
 export async function GET(request) { return handler(request); }
 export async function POST(request) { return handler(request); }
 export async function OPTIONS(request) { return handler(request); }
+export default handler;

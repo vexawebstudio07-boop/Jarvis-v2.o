@@ -1,8 +1,4 @@
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+import { guard } from "./_lib/security.mjs";
 
 function detectLanguageCode(text, requestedLang) {
   if (requestedLang === "ta" || requestedLang === "ta-IN") return "ta";
@@ -11,9 +7,10 @@ function detectLanguageCode(text, requestedLang) {
 }
 
 async function handler(req) {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
-  }
+  const g = guard(req, { methods: "POST, OPTIONS", bucket: "tts", limit: 30 });
+  if (g.response) return g.response;
+  const CORS_HEADERS = g.headers;
+
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
@@ -109,8 +106,9 @@ async function handler(req) {
   } finally {
     clearTimeout(timeout);
   }
-}
+};
 
 export async function GET(request) { return handler(request); }
 export async function POST(request) { return handler(request); }
 export async function OPTIONS(request) { return handler(request); }
+export default handler;
