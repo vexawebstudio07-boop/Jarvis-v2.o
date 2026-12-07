@@ -1,0 +1,2106 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>J.A.R.V.I.S 2.0 — Powered by VEXA INTELLIGENCE</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
+  <style>
+    :root {
+      --bg: #021720;
+      --bg2: #052d3b;
+      --panel: #073444;
+      --line: #1aa9c0;
+      --cy: #22e0f5;
+      --tx: #8fe9f6;
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(ellipse at 50% 35%, #06394a 0%, var(--bg) 72%);
+      color: var(--tx);
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .font-hud { font-family: 'Orbitron', 'Segoe UI', system-ui, sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    .hud-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 5 / 3;
+      min-height: 290px;
+      container-type: inline-size;
+    }
+    @media (max-width: 767px) {
+      .hud-stage { aspect-ratio: 4 / 3; min-height: 250px; }
+    }
+    svg.hud-core-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .ring { transform-origin: 500px 300px; animation: spin 40s linear infinite; }
+    .ring.b { animation-duration: 26s; animation-direction: reverse; }
+    .ring.c { animation-duration: 18s; }
+    .ring.d { animation-duration: 12s; animation-direction: reverse; }
+    .ring.e { animation-duration: 60s; }
+    .hud-active .ring { animation-duration: 14s; }
+    .hud-active .ring.b { animation-duration: 9s; }
+    .hud-active .ring.c { animation-duration: 6s; }
+    .hud-active .ring.d { animation-duration: 4.5s; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .pulse { animation: pulse 2.4s ease-in-out infinite; transform-origin: 500px 300px; }
+    .hud-active .pulse { animation-duration: 1.0s; }
+    @keyframes pulse { 50% { opacity: .45; transform: scale(1.12); } }
+
+    .node { fill: var(--cy); filter: drop-shadow(0 0 6px #22e0f5); }
+    .node.on { r: 10; }
+    .wire { fill: none; stroke: var(--line); stroke-width: 1.3; opacity: .68; transition: stroke .2s, opacity .2s; }
+    .wire.on { stroke: var(--cy); stroke-width: 2.4; opacity: 1; }
+
+    .hud-panel {
+      position: absolute;
+      width: 20%;
+      height: 15.5%;
+      background: linear-gradient(90deg, var(--panel), #052531);
+      border: 1px solid #0d6a7c;
+      border-left: 3px solid var(--cy);
+      padding: 0.65cqw;
+      cursor: pointer;
+      transition: box-shadow .25s, border-color .25s;
+      display: flex;
+      gap: 0.6cqw;
+      border-radius: 4px;
+    }
+    .hud-panel:hover, .hud-panel.on {
+      box-shadow: 0 0 2cqw #22e0f566;
+      border-color: var(--cy);
+    }
+    .hud-panel .viz { flex: 1; min-width: 0; }
+    .hud-panel .viz svg { width: 100%; height: 100%; display: block; }
+    .hud-panel .tag { width: 34%; text-align: right; display: flex; flex-direction: column; justify-content: space-between; }
+    .hud-panel .n { font-family: 'Orbitron', sans-serif; font-size: 2.2cqw; font-weight: 700; color: #e9fdff; line-height: 1; }
+    .hud-panel .l { font-family: 'Orbitron', sans-serif; font-size: 0.8cqw; color: var(--tx); opacity: .85; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud-panel.r {
+      flex-direction: row-reverse;
+      border-left: 1px solid #0d6a7c;
+      border-right: 3px solid var(--cy);
+      background: linear-gradient(270deg, var(--panel), #052531);
+    }
+    .hud-panel.r .tag { text-align: left; }
+
+    .hud-center-btn {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 22%;
+      aspect-ratio: 1 / 1;
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: radial-gradient(circle, rgba(34, 224, 245, 0.16), rgba(2, 23, 32, 0.72));
+      border: 1px solid rgba(34, 224, 245, 0.45);
+      cursor: pointer;
+      transition: transform .2s, box-shadow .25s, border-color .25s;
+    }
+    .hud-center-btn:hover { box-shadow: 0 0 26px rgba(34, 224, 245, 0.45); }
+    .hud-center-btn.state-error { border-color: rgba(244, 63, 94, 0.8); box-shadow: 0 0 22px rgba(244, 63, 94, 0.35); }
+    .hud-center-btn b { font-family: 'Orbitron', sans-serif; font-size: 1.9cqw; color: #e9fdff; letter-spacing: .16em; }
+    .hud-center-btn span { font-family: 'Orbitron', sans-serif; font-size: 0.8cqw; color: var(--tx); opacity: .85; letter-spacing: .1em; margin-top: 2px; }
+
+    @keyframes waveBar { 0%, 100% { transform: scaleY(0.28); opacity: 0.55; } 50% { transform: scaleY(1); opacity: 1; } }
+    @keyframes thinkOrbit { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.2); } }
+    .wave-bar { transform-origin: center; animation: waveBar 0.9s ease-in-out infinite; }
+    .think-dot { animation: thinkOrbit 1.1s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .ring, .pulse, .wave-bar, .think-dot { animation: none; } }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-400/30">
+  <div class="flex min-h-screen flex-col md:flex-row">
+    <!-- Left Navigation -->
+    <aside class="flex w-full shrink-0 flex-col justify-between bg-transparent p-4 md:w-60 md:bg-[#021720]/95 md:border-r md:border-[#0d6a7c]/40">
+      <div>
+        <div class="mb-4 flex items-center justify-between px-1 pt-1 md:mb-6">
+          <div class="flex items-center gap-3">
+            <button id="mobileMenuBtn" type="button" class="rounded-lg border border-[#0d6a7c] p-1.5 text-[#8fe9f6] md:hidden" aria-label="Toggle Menu">
+              <i data-lucide="menu" class="h-4 w-4"></i>
+            </button>
+            <div>
+              <div class="font-hud text-sm font-bold tracking-[0.22em] text-[#e9fdff]">J.A.R.V.I.S</div>
+            </div>
+          </div>
+        </div>
+        <nav id="sidebarNav" class="hidden space-y-1.5 md:block"></nav>
+      </div>
+
+      <div class="mt-4 hidden space-y-1.5 rounded-lg border border-[#0d6a7c] bg-[#052531]/90 p-3 md:block">
+        <div class="flex items-center gap-2 text-xs font-medium text-[#e9fdff]">
+          <span id="sidebarConnDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+          <span id="sidebarConnText">Checking VEXA Core...</span>
+        </div>
+        <div id="sidebarTtsText" class="text-[11px] text-[#8fe9f6]/80">Voice: Browser SpeechSynthesis</div>
+      </div>
+    </aside>
+
+    <!-- Main HUD Workspace -->
+    <main class="relative flex flex-1 flex-col overflow-y-auto p-3 md:p-6">
+      <!-- Top Bar (Hidden on Home to keep Homepage clutter-free) -->
+      <header id="topHeaderBar" class="mb-3 hidden flex-wrap items-center justify-between gap-2 rounded-lg border border-[#0d6a7c] bg-[#052531]/80 px-3.5 py-2">
+        <div class="flex items-center gap-2.5">
+          <div id="sectionTitle" class="font-hud text-xs font-bold uppercase tracking-widest text-[#e9fdff]">Home</div>
+          <span id="topConnBadge" class="inline-flex items-center gap-1.5 rounded-full border border-[#0d6a7c] bg-[#021720] px-2.5 py-0.5 text-[11px] text-[#8fe9f6]">
+            <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+            <span>Connecting...</span>
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="muteBtn" type="button" class="flex items-center gap-1.5 rounded-full border border-[#0d6a7c] bg-[#021720] px-3 py-1 text-xs font-medium text-[#8fe9f6] transition hover:border-[#22e0f5]">
+            <i data-lucide="volume-2" class="h-3.5 w-3.5 text-[#22e0f5]"></i>
+            <span id="muteBtnLabel">Voice On</span>
+          </button>
+          <button id="stopAllBtn" type="button" class="flex items-center gap-1.5 rounded-full border border-rose-500/45 bg-rose-500/10 px-3 py-1 text-xs font-medium text-rose-200 transition hover:bg-rose-500/20">
+            <i data-lucide="square" class="h-3 w-3 text-rose-400"></i>
+            <span>Stop All</span>
+          </button>
+          <button id="voiceBtn" type="button" class="flex items-center gap-1.5 rounded-full border border-[#22e0f5]/60 bg-[#073444] px-3.5 py-1 text-xs font-medium text-[#e9fdff]">
+            <i data-lucide="mic" class="h-3.5 w-3.5 text-[#22e0f5]"></i>
+            <span id="voiceBtnLabel">Talk to JARVIS</span>
+          </button>
+          <button id="headerSettingsBtn" type="button" class="rounded-full border border-[#0d6a7c] bg-[#021720] p-1.5 text-[#22e0f5] transition hover:border-[#22e0f5]" aria-label="Settings">
+            <i data-lucide="settings" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <div id="statusToast" class="mb-3 hidden rounded-lg border border-[#22e0f5]/50 bg-[#073444] px-4 py-2 text-xs text-[#e9fdff]"></div>
+      <audio id="jarvisAudioPlayer" class="hidden" playsinline></audio>
+
+      <!-- Dynamic View Container -->
+      <div id="viewContainer" class="flex flex-1 flex-col"></div>
+    </main>
+  </div>
+
+  <script>
+    const VOICE_STATES = {
+      IDLE: "IDLE",
+      LISTENING: "LISTENING",
+      PROCESSING: "PROCESSING",
+      RESEARCHING: "RESEARCHING",
+      EXECUTING: "EXECUTING",
+      SPEAKING: "SPEAKING",
+      ERROR: "ERROR",
+      CODING: "CODING",
+      PREVIEWING: "PREVIEWING",
+      SUCCESS: "SUCCESS",
+    };
+
+    const NAV_ITEMS = [
+      { id: "Home", icon: "home" },
+      { id: "Shadow Mode", icon: "eye" },
+      { id: "Parallel Minds", icon: "cpu" },
+      { id: "What If Engine", icon: "git-branch" },
+      { id: "Knowledge Universe", icon: "network" },
+      { id: "Mission Control", icon: "rocket" },
+      { id: "Dev Mission", icon: "list-checks", action: "mission" },
+      { id: "Profile", icon: "user", action: "profile" },
+      { id: "Settings", icon: "settings" },
+    ];
+
+    const HUD_PANELS = [
+      ["01", "Status", "ring"], ["02", "Signal", "bars"], ["03", "Orbit", "orbit"], ["04", "Alerts", "warn"], ["05", "Power", "pill"],
+      ["06", "Trend", "line"], ["07", "Scan", "hatch"], ["08", "Memory", "hbars"], ["09", "Files", "folder"], ["10", "Network", "vbars"],
+    ];
+
+    const MODEL_GROUPS = ["Smart", "Gemini", "Kimi", "Groq", "OpenRouter", "OpenAI", "Local"];
+    const AI_MODELS = [
+      { group: "Smart", value: "auto|", name: "Auto", tag: "SMART", desc: "Picks the best available model for each request" },
+      { group: "Gemini", value: "gemini|gemini-3.8-flash", name: "Gemini 3.8 Flash", tag: "FAST", desc: "Fast answers, coding & search" },
+      { group: "Kimi", value: "kimi|", name: "Kimi", tag: "PRIMARY", desc: "Moonshot Kimi (model set by KIMI_MODEL on the server)" },
+      { group: "Groq", value: "groq|openai/gpt-oss-120b", name: "GPT-OSS 120B", tag: "CODE", desc: "Ultra-fast coding & logic" },
+      { group: "Groq", value: "groq|qwen/qwen3.8-27b", name: "Qwen 3.8 27B", tag: "CODE", desc: "Code generation & debugging" },
+      { group: "OpenRouter", value: "openrouter|openrouter/free", name: "Free Auto", tag: "FREE", desc: "Auto-picks best available free model" },
+      { group: "OpenRouter", value: "openrouter|meta-llama/llama-3.3-70b-instruct:free", name: "Llama 3.3 70B", tag: "FREE", desc: "Meta Llama 3.3 70B free tier" },
+      { group: "OpenAI", value: "openai|gpt-4o-mini", name: "GPT-4o Mini", tag: "GPT", desc: "Fast ChatGPT responses" },
+      { group: "OpenAI", value: "openai|gpt-4o", name: "GPT-4o", tag: "GPT", desc: "Flagship ChatGPT intelligence" },
+      { group: "Local", value: "ollama|", name: "Ollama", tag: "LOCAL", desc: "Local models via OLLAMA_BASE_URL" },
+    ];
+    const modelGroupsMarkup = (attr) => MODEL_GROUPS.map((g) => {
+      const items = AI_MODELS.filter((m) => m.group === g);
+      if (!items.length) return "";
+      return `<div class="px-2 pb-1 pt-2 font-hud text-[9px] tracking-widest text-[#8fe9f6]/55">${g.toUpperCase()}</div>` + items.map((m) => {
+        const active = state.aiChoice === m.value;
+        return `<button type="button" ${attr}="${m.value}" class="flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition ${active ? "bg-[#073444] border border-[#22e0f5]/50" : "hover:bg-[#052531] border border-transparent"}">
+          <div><div class="text-xs font-semibold text-[#e9fdff]">${m.name}</div><div class="text-[10px] text-[#8fe9f6]/75">${m.desc}</div></div>
+          <span class="flex shrink-0 items-center gap-1.5"><span class="font-hud rounded border border-[#0d6a7c] bg-[#052531] px-1.5 py-0.5 text-[9px] text-[#22e0f5]">${m.tag}</span>${active ? '<i data-lucide="check" class="h-3.5 w-3.5 text-[#22e0f5]"></i>' : ""}</span>
+        </button>`;
+      }).join("");
+    }).join("");
+
+    // ---------- PERSISTENT KNOWLEDGE UNIVERSE & STATE DB (IndexedDB + localStorage) ----------
+    const DB_KEY = "vexa_jarvis_2_store";
+    function loadStore() {
+      try {
+        return JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+    function saveStore() {
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify({
+          prefs: {
+            aiChoice: state.aiChoice,
+            language: state.language,
+            continuousMode: state.continuousMode,
+            muted: state.muted,
+            ttsEngine: state.ttsEngine,
+            voiceUri: state.voiceUri,
+            speechRate: state.speechRate,
+            speechVolume: state.speechVolume,
+            memoryEnabled: state.memoryEnabled,
+            operatingMode: state.operatingMode,
+          },
+          reminders: state.reminders,
+          chatMessages: state.chatMessages.slice(-100),
+          pcBridge: state.pcBridge,
+          shadow: state.shadow,
+          memories: state.memories,
+          missions: state.missions,
+          usageStats: state.usageStats,
+        }));
+      } catch {}
+    }
+
+    const saved = loadStore();
+    const prefs = saved.prefs || {};
+    const state = {
+      section: "Home",
+      activePanelIndex: 0,
+      modelMenuOpen: false,
+      voiceState: VOICE_STATES.IDLE,
+      aiChoice: AI_MODELS.some((m) => m.value === prefs.aiChoice) ? prefs.aiChoice : "auto|", // saved choices for removed models fall back to Auto
+      language: prefs.language || "en-IN",
+      continuousMode: Boolean(prefs.continuousMode),
+      muted: Boolean(prefs.muted),
+      ttsEngine: prefs.ttsEngine || "auto",
+      voiceUri: prefs.voiceUri || "",
+      speechRate: typeof prefs.speechRate === "number" ? prefs.speechRate : 1.0,
+      speechVolume: typeof prefs.speechVolume === "number" ? prefs.speechVolume : 1.0,
+      memoryEnabled: prefs.memoryEnabled !== false,
+      operatingMode: prefs.operatingMode || "AUTO",
+      streamingReply: "",
+      chatSearch: "",
+      reminders: Array.isArray(saved.reminders) ? saved.reminders : [],
+      ollama: { checked: false, configured: false, connected: false, models: [], error: "" },
+      micStatus: "ready",
+      micError: "",
+      liveTranscript: "",
+      aiError: "",
+      backend: {
+        checked: false,
+        aiConfigured: false,
+        provider: null,
+        providers: {},
+        ttsConfigured: false,
+        ttsProvider: "browser",
+      },
+      availableVoices: [],
+      chatMessages: Array.isArray(saved.chatMessages) ? saved.chatMessages : [],
+      usageStats: saved.usageStats || { requests: 0, totalTokens: 0 },
+      pcBridge: saved.pcBridge || { url: "http://127.0.0.1:4100", token: "", connected: false, images: [], lastPreview: "" },
+      shadow: saved.shadow || {
+        mode: "Monitoring",
+        permissions: { monitorProjects: true, monitorMissions: true, monitorMemory: true, voiceAlerts: false },
+        lastScan: null,
+        scanning: false,
+      },
+      parallel: {
+        query: "",
+        running: false,
+        result: null,
+        error: "",
+      },
+      whatIf: {
+        scenario: "",
+        assumptions: ["Limited initial budget", "Solo or small team execution"],
+        running: false,
+        result: null,
+        error: "",
+      },
+      memorySearch: "",
+      memoryFilter: "ALL",
+      selectedMemoryId: null,
+      memories: Array.isArray(saved.memories) ? saved.memories : [],
+      missions: Array.isArray(saved.missions) ? saved.missions : [],
+      missionLogs: [],
+    };
+
+    let activeRecognition = null;
+    let activeChatAbort = null;
+    let activeTtsAbort = null;
+    let activeAudio = null;
+    let activeObjectUrl = null;
+    let inFlightRequest = false;
+    let micSessionId = 0;
+    let ttsRunId = 0;
+    let speechUnlocked = false;
+    const keepUtterances = [];
+
+    // Deployed on Vercel: every http(s) host (Vercel, custom domain, localhost) uses its own /api/ routes.
+    const IS_VERCEL_OR_LOCAL = true;
+    const API_BASE = "";
+    const apiUrl = (p) => API_BASE + p;
+
+    async function callIntelligence(payload, signal) {
+      let res;
+      try {
+        res = await fetch(apiUrl("/api/intelligence"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal,
+        });
+      } catch (netErr) {
+        if (netErr && netErr.name === "AbortError") throw netErr;
+        if (payload.mode === "unified") {
+          res = await fetch(apiUrl("/api/chat"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal,
+          });
+        } else {
+          throw netErr;
+        }
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `AI service returned ${res.status}`);
+      return data;
+    }
+
+    async function callIntelligenceStream(payload, signal, onDelta) {
+      const res = await fetch(apiUrl("/api/intelligence"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal,
+      });
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!ct.includes("text/event-stream") || !res.body) {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `AI service returned ${res.status}`);
+        return data;
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "", finalData = null;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          try {
+            const ev = JSON.parse(line.slice(5).trim());
+            if (ev.error) throw new Error(ev.error);
+            if (ev.delta && onDelta) onDelta(ev.delta);
+            if (ev.done) finalData = ev;
+          } catch (e) {
+            if (e && e.message && !e.message.includes("JSON")) throw e;
+          }
+        }
+      }
+      if (!finalData || !finalData.reply) throw new Error("Empty streaming response");
+      return finalData;
+    }
+
+    function matchIntelligenceTool(text) {
+      const t = String(text || "").trim();
+      const wx = /(?:weather|temperature|forecast)(?:\s+(?:in|at|for))?\s+([a-zA-Z\s,]{2,50})\??$/i.exec(t);
+      if (wx) return { tool: "weather", location: wx[1].trim() };
+      if (/^(?:latest\s+)?(?:news|headlines)(?:\s+(?:about|on|for)\s+(.+))?$/i.test(t)) {
+        const m = /^(?:latest\s+)?(?:news|headlines)(?:\s+(?:about|on|for)\s+(.+))?$/i.exec(t);
+        return { tool: "news", topic: (m && m[1]) || "" };
+      }
+      const wk = /^(?:wikipedia|wiki)\s+(?:search\s+)?(.+)$/i.exec(t);
+      if (wk) return { tool: "wikipedia", query: wk[1].trim() };
+      const dir = /^(?:directions|navigate|route)\s+(?:to\s+)(.+?)(?:\s+from\s+(.+))?$/i.exec(t);
+      if (dir) return { tool: "directions", destination: dir[1].trim(), origin: (dir[2] || "").trim() };
+      const mp = /^(?:google\s+maps|maps|find\s+on\s+maps)\s+(.+)$/i.exec(t);
+      if (mp) return { tool: "maps", query: mp[1].trim() };
+      const calc = /^(?:calculate|compute|calc)\s+([0-9+\-*/%^().\s a-z]+)$/i.exec(t);
+      if (calc) return { tool: "calc", expression: calc[1].trim() };
+      if (/^(?:what\s+(?:is\s+the\s+)?(?:time|date)|current\s+(?:time|date)|today'?s\s+date)\??$/i.test(t)) return { tool: "datetime" };
+      return null;
+    }
+
+    function scheduleReminder(rem) {
+      if (!rem || rem.done) return;
+      const delay = Math.max(500, rem.dueAt - Date.now());
+      if (delay > 2147483647) return;
+      setTimeout(() => {
+        rem.done = true; saveStore();
+        showToast(`⏰ Reminder: ${rem.text}`);
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          try { new Notification("J.A.R.V.I.S Reminder", { body: rem.text }); } catch {}
+        }
+        if (!state.muted) speakResponse(`Reminder: ${rem.text}`);
+      }, delay);
+    }
+    state.reminders.filter((r) => !r.done && r.dueAt > Date.now()).forEach(scheduleReminder);
+
+    async function probeOllamaClient() {
+      try {
+        const res = await fetch(apiUrl("/api/health?probe=ollama"), { cache: "no-store" });
+        const d = await res.json();
+        state.ollama = { checked: true, ...(d.ollama || { configured: false, connected: false, models: [] }) };
+      } catch {
+        state.ollama = { checked: true, configured: false, connected: false, models: [], error: "Probe failed" };
+      }
+      if (state.section === "Settings" || state.section === "Home") renderView();
+    }
+
+    async function pcBridgeAction(path, method = "GET", body = null) {
+      const url = (state.pcBridge.url || "http://127.0.0.1:4100").replace(/\/$/, "");
+      const opts = { method, headers: { "X-Jarvis-Token": state.pcBridge.token || "" } };
+      if (body) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+      const res = await fetch(url + path, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `PC Bridge error ${res.status}`);
+      return data;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("statusToast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 4500);
+    }
+
+    function addMissionLog(agent, level, message) {
+      state.missionLogs.unshift({ time: new Date().toLocaleTimeString(), agent, level, message });
+      if (state.missionLogs.length > 80) state.missionLogs.pop();
+    }
+
+    // ---------- KNOWLEDGE UNIVERSE HELPERS ----------
+    function retrieveRelevantMemories(query) {
+      if (!state.memoryEnabled || !state.memories.length) return [];
+      const tokens = String(query || "").toLowerCase().split(/\s+/).filter((t) => t.length > 2);
+      if (!tokens.length) return state.memories.slice(0, 4);
+      const scored = state.memories.map((m) => {
+        const hay = `${m.title} ${m.content} ${(m.concepts || []).join(" ")}`.toLowerCase();
+        const score = tokens.reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0);
+        return { m, score };
+      });
+      return scored
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5)
+        .map((x) => x.m);
+    }
+
+    function addMemoryRecord({ type, title, content, concepts = [] }) {
+      if (!state.memoryEnabled) return null;
+      const rec = {
+        id: "mem_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        type,
+        title: String(title || "Memory").slice(0, 80),
+        content: String(content || "").slice(0, 1200),
+        concepts: concepts.length ? concepts : extractConcepts(`${title} ${content}`),
+        createdAt: new Date().toISOString(),
+      };
+      state.memories.unshift(rec);
+      if (state.memories.length > 100) state.memories.pop();
+      saveStore();
+      return rec;
+    }
+
+    function extractConcepts(text) {
+      const words = String(text || "").toLowerCase().match(/\b[a-z]{4,14}\b/g) || [];
+      const stop = new Set(["this", "that", "with", "from", "have", "will", "your", "about", "what", "when", "where", "could", "would", "there", "their", "hello", "jarvis"]);
+      return Array.from(new Set(words.filter((w) => !stop.has(w)))).slice(0, 5);
+    }
+
+    // ---------- VOICE & AUDIO ENGINE (PRESERVED) ----------
+    function unlockAudioAndSpeech() {
+      if (speechUnlocked) return;
+      speechUnlocked = true;
+      if ("speechSynthesis" in window) {
+        try {
+          const u = new SpeechSynthesisUtterance(" ");
+          u.volume = 0;
+          window.speechSynthesis.speak(u);
+        } catch {}
+      }
+      const el = document.getElementById("jarvisAudioPlayer");
+      if (el && !el.src) {
+        try {
+          el.muted = true;
+          el.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+          const p = el.play();
+          if (p && p.then) {
+            p.then(() => { el.pause(); el.muted = false; el.removeAttribute("src"); })
+              .catch(() => { el.muted = false; el.removeAttribute("src"); });
+          }
+        } catch { el.muted = false; }
+      }
+    }
+    document.addEventListener("pointerdown", unlockAudioAndSpeech, { capture: true });
+
+    function setVoiceState(nextState) {
+      state.voiceState = nextState;
+      const btnLabel = document.getElementById("voiceBtnLabel");
+      if (btnLabel) {
+        btnLabel.textContent =
+          nextState === VOICE_STATES.LISTENING ? "Stop Listening" :
+          nextState === VOICE_STATES.PROCESSING || nextState === VOICE_STATES.RESEARCHING || nextState === VOICE_STATES.EXECUTING ? "Working..." :
+          nextState === VOICE_STATES.SPEAKING ? "Interrupt" :
+          "Talk to JARVIS";
+      }
+      if (state.section === "Home") renderView();
+    }
+
+    function updateConnectionUI() {
+      const dot = document.getElementById("sidebarConnDot");
+      const text = document.getElementById("sidebarConnText");
+      const tts = document.getElementById("sidebarTtsText");
+      const badge = document.getElementById("topConnBadge");
+      if (!state.backend.checked) return;
+
+      const ok = state.backend.aiConfigured;
+      if (dot) dot.className = `h-2 w-2 rounded-full ${ok ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-amber-400"}`;
+      if (text) text.textContent = ok ? `VEXA Core Online (${state.backend.provider})` : "AI Key Missing on the server";
+      if (tts) tts.textContent = state.backend.ttsConfigured ? "Voice: ElevenLabs + Browser" : "Voice: Browser SpeechSynthesis";
+      if (badge) {
+        badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${ok ? "bg-emerald-400" : "bg-amber-400"}"></span><span>${ok ? "VEXA Ready" : "Check Vercel Env"}</span>`;
+      }
+    }
+
+    async function checkBackendHealth() {
+      try {
+        const res = await fetch(apiUrl("/api/health"), { cache: "no-store" });
+        if (!res.ok) throw new Error("Health check failed");
+        const data = await res.json();
+        state.backend = {
+          checked: true,
+          aiConfigured: Boolean(data.aiConfigured),
+          provider: data.provider || null,
+          providers: data.providers || {},
+          ttsConfigured: Boolean(data.ttsConfigured),
+          ttsProvider: data.ttsProvider || "browser",
+        };
+      } catch {
+        state.backend = { checked: true, aiConfigured: false, provider: null, providers: {}, ttsConfigured: false, ttsProvider: "browser" };
+      }
+      updateConnectionUI();
+      if (state.section === "Settings") renderView();
+    }
+
+    function refreshBrowserVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length) {
+        state.availableVoices = voices;
+        if (state.section === "Settings") renderView();
+      }
+    }
+    if ("speechSynthesis" in window) {
+      refreshBrowserVoices();
+      window.speechSynthesis.addEventListener("voiceschanged", refreshBrowserVoices);
+    }
+
+    function stopListeningOnly() {
+      micSessionId++;
+      if (activeRecognition) {
+        const rec = activeRecognition;
+        activeRecognition = null;
+        try { rec.abort(); } catch { try { rec.stop(); } catch {} }
+      }
+    }
+
+    function stopSpeechOnly() {
+      ttsRunId++;
+      if (activeTtsAbort) { activeTtsAbort.abort(); activeTtsAbort = null; }
+      if (activeAudio) {
+        activeAudio.onended = null;
+        activeAudio.onerror = null;
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+        activeAudio = null;
+      }
+      if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
+      if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch {} }
+    }
+
+    function stopAll() {
+      stopListeningOnly();
+      stopSpeechOnly();
+      if (activeChatAbort) { activeChatAbort.abort(); activeChatAbort = null; }
+      inFlightRequest = false;
+      state.liveTranscript = "";
+      setVoiceState(VOICE_STATES.IDLE);
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      saveStore();
+      const lbl = document.getElementById("muteBtnLabel");
+      if (lbl) lbl.textContent = state.muted ? "Muted" : "Voice On";
+      if (state.muted && state.voiceState === VOICE_STATES.SPEAKING) {
+        stopSpeechOnly();
+        setVoiceState(VOICE_STATES.IDLE);
+      } else {
+        renderView();
+      }
+    }
+
+    function startListening() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        state.micStatus = "unsupported";
+        state.micError = "Speech recognition is not supported in this browser. Use Chrome or Safari.";
+        showToast(state.micError);
+        setVoiceState(VOICE_STATES.ERROR);
+        return;
+      }
+      if (state.voiceState === VOICE_STATES.PROCESSING || state.voiceState === VOICE_STATES.RESEARCHING || state.voiceState === VOICE_STATES.EXECUTING) {
+        showToast("Please wait while VEXA Intelligence finishes.");
+        return;
+      }
+      if (state.voiceState === VOICE_STATES.SPEAKING) stopSpeechOnly();
+      stopListeningOnly();
+      unlockAudioAndSpeech();
+
+      const mySession = ++micSessionId;
+      state.micError = "";
+      state.liveTranscript = "";
+
+      try {
+        const rec = new SpeechRec();
+        rec.lang = state.language === "auto" ? "en-IN" : state.language;
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 1;
+        activeRecognition = rec;
+
+        let finalTranscript = "";
+        let lastInterim = "";
+        let hadError = false;
+
+        state.micStatus = "listening";
+        setVoiceState(VOICE_STATES.LISTENING);
+
+        rec.onresult = (e) => {
+          if (mySession !== micSessionId) return;
+          let interim = "";
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const piece = e.results[i][0].transcript;
+            if (e.results[i].isFinal) finalTranscript += piece;
+            else interim += piece;
+          }
+          if (interim) lastInterim = interim;
+          state.liveTranscript = (finalTranscript + " " + interim).trim();
+        };
+
+        rec.onerror = (e) => {
+          if (mySession !== micSessionId) return;
+          hadError = true;
+          activeRecognition = null;
+          const code = (e && e.error) || "unknown";
+          if (code === "not-allowed" || code === "service-not-allowed") {
+            state.micStatus = "denied";
+            state.micError = "Microphone permission denied. Allow Microphone in browser site settings, then refresh.";
+            setVoiceState(VOICE_STATES.ERROR);
+          } else if (code === "no-speech") {
+            state.micStatus = "ready";
+            state.micError = "No speech detected. Tap the orb and speak clearly.";
+            setVoiceState(VOICE_STATES.IDLE);
+          } else if (code !== "aborted") {
+            state.micStatus = "error";
+            state.micError = `Voice input error (${code}).`;
+            setVoiceState(VOICE_STATES.ERROR);
+          } else {
+            setVoiceState(VOICE_STATES.IDLE);
+          }
+        };
+
+        rec.onend = () => {
+          if (mySession !== micSessionId) return;
+          activeRecognition = null;
+          const spoken = (finalTranscript || lastInterim || "").trim();
+          if (spoken && !hadError) {
+            state.micStatus = "ready";
+            sendMessageToAI(spoken, "voice");
+          } else if (!hadError) {
+            state.micStatus = "ready";
+            setVoiceState(VOICE_STATES.IDLE);
+          }
+        };
+
+        rec.start();
+      } catch (err) {
+        activeRecognition = null;
+        state.micStatus = "error";
+        state.micError = "Could not start microphone: " + (err && err.message ? err.message : "unknown error");
+        setVoiceState(VOICE_STATES.ERROR);
+      }
+    }
+
+    function handleMicButtonClick() {
+      if (state.voiceState === VOICE_STATES.LISTENING) {
+        if (activeRecognition) {
+          try { activeRecognition.stop(); } catch { stopListeningOnly(); setVoiceState(VOICE_STATES.IDLE); }
+        } else {
+          stopListeningOnly();
+          setVoiceState(VOICE_STATES.IDLE);
+        }
+        return;
+      }
+      if (state.voiceState === VOICE_STATES.SPEAKING) {
+        stopSpeechOnly();
+        setTimeout(() => startListening(), 220);
+        return;
+      }
+      startListening();
+    }
+
+    // ---------- VEXA INTELLIGENCE UNIFIED ROUTING ----------
+    async function sendMessageToAI(rawText, source = "text") {
+      let text = String(rawText || "").trim();
+      if (!text || inFlightRequest) return;
+      if (source === "voice" && window.JarvisAccount) { // Voice lock: spoken requests need the wake phrase
+        const gate = window.JarvisAccount.voiceGate(text);
+        if (!gate.allow) { try { state.micStatus = "ready"; render(); } catch {} return; }
+        text = gate.text;
+      }
+      if (window.JarvisMission && window.JarvisMission.handleVoice(text)) return; // Mission Control (build/modify web projects)
+      if (window.JarvisStudio && window.JarvisStudio.handleVoice(text)) return; // Creator Studio commands
+
+      // Local PC Bridge voice actions (open website / approved app)
+      const openSiteM = /^open\s+(?:website\s+)?((?:https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(?:\/\S*)?)$/i.exec(text);
+      if (openSiteM && state.pcBridge.connected && state.pcBridge.token) {
+        const targetUrl = /^https?:\/\//i.test(openSiteM[1]) ? openSiteM[1] : "https://" + openSiteM[1];
+        try {
+          const pcUrl = (state.pcBridge.url || "http://127.0.0.1:4100").replace(/\/$/, "");
+          const r = await fetch(pcUrl + "/open-url", { method: "POST", headers: { "Content-Type": "application/json", "X-Jarvis-Token": state.pcBridge.token }, body: JSON.stringify({ url: targetUrl }) });
+          if (r.ok) { await speakResponse(`Opening ${openSiteM[1]} on your PC.`); return; }
+        } catch {}
+      }
+
+      // Built-in Reminders
+      const remIn = /^remind me (?:to )?(.+?)\s+in\s+(\d+)\s*(minute|min|minutes|mins|second|sec|seconds|secs|hour|hours|hr|hrs)\b/i.exec(text);
+      if (remIn) {
+        const what = remIn[1].trim(), amt = Number(remIn[2]), unit = remIn[3].toLowerCase();
+        const ms = unit.startsWith("s") ? amt * 1000 : unit.startsWith("h") ? amt * 3600000 : amt * 60000;
+        const due = Date.now() + ms;
+        const rem = { id: "rem_" + Date.now().toString(36), text: what, dueAt: due, done: false };
+        state.reminders.unshift(rem); saveStore(); scheduleReminder(rem);
+        const msg = `Reminder set: ${what} in ${amt} ${unit}.`;
+        state.chatMessages.push({ id: "u_" + Date.now().toString(36), role: "user", text, source, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+        state.chatMessages.push({ id: "a_" + Date.now().toString(36), role: "assistant", text: msg, provider: "jarvis-tools", time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+        saveStore(); await speakResponse(msg); return;
+      }
+
+      // External Intelligence Tools (Weather, News, Wikipedia, Maps/Directions, Calc, Date/Time)
+      const toolMatch = matchIntelligenceTool(text);
+      if (toolMatch) {
+        stopListeningOnly(); stopSpeechOnly();
+        inFlightRequest = true; setVoiceState(VOICE_STATES.RESEARCHING);
+        try {
+          const tr = await fetch(apiUrl("/api/tools"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(toolMatch) });
+          const td = await tr.json().catch(() => ({}));
+          if (tr.ok && td.ok && td.summary) {
+            state.chatMessages.push({ id: "u_" + Date.now().toString(36), role: "user", text, source, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+            state.chatMessages.push({ id: "a_" + Date.now().toString(36), role: "assistant", text: td.summary, url: td.url || "", provider: "tools:" + td.tool, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+            saveStore();
+            inFlightRequest = false;
+            await speakResponse(td.summary);
+            return;
+          }
+        } catch {} finally { inFlightRequest = false; }
+      }
+
+      stopListeningOnly();
+      stopSpeechOnly();
+      inFlightRequest = true;
+      state.aiError = "";
+      state.micError = "";
+      state.chatMessages.push({
+        id: "u_" + Date.now().toString(36),
+        role: "user",
+        text,
+        source,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      });
+
+      const lower = text.toLowerCase();
+      const isWhatIf = /\bwhat if\b/.test(lower);
+      const isMission = /\b(build|create|launch|develop|make|deploy)\b/.test(lower) && text.split(/\s+/).length >= 4;
+      setVoiceState(isWhatIf ? VOICE_STATES.RESEARCHING : isMission ? VOICE_STATES.EXECUTING : VOICE_STATES.PROCESSING);
+
+      const startedAt = Date.now();
+      const userMsgRef = state.chatMessages[state.chatMessages.length - 1];
+      const controller = new AbortController();
+      controller.__reason = "";
+      activeChatAbort = controller;
+      const timer = setTimeout(() => {
+        controller.__reason = "timeout";
+        controller.abort();
+      }, 25000);
+      const memories = retrieveRelevantMemories(text);
+      let replyToSpeak = "";
+
+      try {
+        const history = state.chatMessages
+          .slice(0, -1)
+          .filter((m) => !m.failed && m.text && m.text.trim())
+          .slice(-12)
+          .map((m) => ({ role: m.role, text: m.text }));
+        const payload = {
+          mode: "unified",
+          operatingMode: state.operatingMode || "AUTO",
+          stream: true,
+          message: text,
+          history,
+          memories,
+          language: state.language,
+          provider: (state.aiChoice || "auto|").split("|")[0] || "auto",
+          model: (state.aiChoice || "auto|").split("|")[1] || "",
+        };
+        state.streamingReply = "";
+        const data = await callIntelligenceStream(payload, controller.signal, (delta) => {
+          state.streamingReply += delta;
+          if (state.section === "Home") {
+            const box = document.getElementById("homeLiveReply");
+            if (box) box.textContent = state.streamingReply;
+          }
+        });
+        state.streamingReply = "";
+        if (!data || !data.reply) throw new Error(data?.error || "Empty AI response");
+
+        state.lastDiagnostics = data.diagnostics || {
+          httpStatus: 200,
+          modelId: data.model || "",
+          durationMs: Date.now() - startedAt,
+          timedOut: false,
+          emptyResponse: false,
+        };
+        state.usageStats.requests += 1;
+        state.usageStats.totalTokens += data?.usage?.totalTokens || 0;
+        if (state.memoryEnabled && text.length > 18) {
+          addMemoryRecord({ type: "Conversation", title: text.slice(0, 60), content: data.reply });
+        }
+        saveStore();
+
+        state.chatMessages.push({
+          id: "a_" + Date.now().toString(36),
+          role: "assistant",
+          text: data.reply,
+          provider: data.provider || "ai",
+          model: data.model || "",
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        });
+
+        replyToSpeak = data.reply;
+      } catch (err) {
+        if (userMsgRef) userMsgRef.failed = true;
+        const isAbort = err && err.name === "AbortError";
+        const isTimeout = isAbort && controller.__reason === "timeout";
+        state.lastDiagnostics = {
+          httpStatus: isTimeout ? 504 : 0,
+          modelId: (state.aiChoice || "").split("|")[1] || "",
+          durationMs: Date.now() - startedAt,
+          timedOut: isTimeout,
+          emptyResponse: false,
+          error: err?.message || "",
+        };
+        if (isAbort && !isTimeout) {
+          state.aiError = "";
+          setVoiceState(VOICE_STATES.IDLE);
+        } else {
+          state.aiError = isTimeout ? "Request timed out. Please try again." : (err?.message || "Could not reach VEXA Core.");
+          showToast(state.aiError);
+          setVoiceState(VOICE_STATES.ERROR);
+        }
+      } finally {
+        clearTimeout(timer);
+        inFlightRequest = false;
+        activeChatAbort = null;
+      }
+
+      if (replyToSpeak) {
+        await speakResponse(replyToSpeak);
+      }
+    }
+
+    function pickBrowserVoice(voices, text) {
+      if (state.voiceUri) {
+        const chosen = voices.find((v) => v.voiceURI === state.voiceUri);
+        if (chosen) return chosen;
+      }
+      const isTamil = /[\u0B80-\u0BFF]/.test(text) || state.language === "ta-IN";
+      const target = isTamil ? "ta-in" : (state.language === "en-US" ? "en-us" : "en-in");
+      const norm = (l) => String(l || "").replace("_", "-").toLowerCase();
+      return voices.find((v) => norm(v.lang) === target) || voices.find((v) => norm(v.lang).startsWith(target.slice(0, 2))) || voices[0] || null;
+    }
+
+    function splitForSpeech(text, maxLen = 180) {
+      const clean = text.replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
+      if (!clean) return [];
+      const parts = clean.match(/[^.!?।]+[.!?।]*/g) || [clean];
+      const out = [];
+      let cur = "";
+      for (const p of parts) {
+        if ((cur + p).length > maxLen && cur) { out.push(cur.trim()); cur = p; }
+        else cur += p;
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    }
+
+    async function speakWithBrowser(text, runId) {
+      if (!("speechSynthesis" in window)) throw new Error("Browser SpeechSynthesis unavailable.");
+      const synth = window.speechSynthesis;
+      const voices = synth.getVoices().length ? synth.getVoices() : await new Promise((r) => {
+        synth.addEventListener("voiceschanged", () => r(synth.getVoices()), { once: true });
+        setTimeout(() => r(synth.getVoices()), 1000);
+      });
+      if (runId !== ttsRunId) return;
+
+      const voice = pickBrowserVoice(voices, text);
+      synth.cancel();
+      await new Promise((r) => setTimeout(r, 250));
+      if (runId !== ttsRunId) return;
+      synth.resume();
+
+      for (const chunk of splitForSpeech(text)) {
+        if (runId !== ttsRunId) return;
+        await new Promise((resolve, reject) => {
+          const u = new SpeechSynthesisUtterance(chunk);
+          if (voice) { u.voice = voice; u.lang = voice.lang; }
+          else { u.lang = /[\u0B80-\u0BFF]/.test(chunk) ? "ta-IN" : (state.language === "auto" ? "en-IN" : state.language); }
+          u.rate = state.speechRate;
+          u.volume = state.speechVolume;
+          keepUtterances.push(u);
+          const drop = () => { const i = keepUtterances.indexOf(u); if (i >= 0) keepUtterances.splice(i, 1); };
+          const safetyTimer = setTimeout(() => { drop(); resolve(); }, 15000);
+          u.onend = () => { clearTimeout(safetyTimer); drop(); resolve(); };
+          u.onerror = (ev) => { clearTimeout(safetyTimer); drop(); if (ev.error === "canceled" || ev.error === "interrupted") resolve(); else reject(new Error(ev.error || "TTS error")); };
+          synth.speak(u);
+        });
+      }
+    }
+
+    async function speakResponse(text) {
+      if (state.muted || !text) { setVoiceState(VOICE_STATES.IDLE); return; }
+      const myRun = ++ttsRunId;
+      setVoiceState(VOICE_STATES.SPEAKING);
+
+      if (state.ttsEngine !== "browser" && state.backend.ttsConfigured) {
+        const controller = new AbortController();
+        activeTtsAbort = controller;
+        try {
+          const res = await fetch(apiUrl("/api/tts"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, language: state.language }),
+            signal: controller.signal,
+          });
+          if (myRun !== ttsRunId) return;
+          if (res.ok) {
+            const blob = await res.blob();
+            if (myRun !== ttsRunId) return;
+            activeObjectUrl = URL.createObjectURL(blob);
+            activeAudio = document.getElementById("jarvisAudioPlayer") || new Audio();
+            activeAudio.src = activeObjectUrl;
+            activeAudio.volume = state.speechVolume;
+            activeAudio.playbackRate = state.speechRate;
+            await new Promise((resolve, reject) => {
+              activeAudio.onended = resolve;
+              activeAudio.onerror = () => reject(new Error("Audio failed"));
+              activeAudio.play().catch(reject);
+            });
+            if (myRun === ttsRunId) finishSpeakingCycle();
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        } finally {
+          activeTtsAbort = null;
+        }
+      }
+
+      try {
+        await speakWithBrowser(text, myRun);
+        if (myRun === ttsRunId) finishSpeakingCycle();
+      } catch (err) {
+        if (myRun === ttsRunId) {
+          showToast(err?.message || "Voice playback unavailable.");
+          setVoiceState(VOICE_STATES.IDLE);
+        }
+      }
+    }
+
+    function finishSpeakingCycle() {
+      stopSpeechOnly();
+      if (state.continuousMode && !state.muted) {
+        setVoiceState(VOICE_STATES.IDLE);
+        setTimeout(() => {
+          if (state.voiceState === VOICE_STATES.IDLE && state.continuousMode && !state.muted) startListening();
+        }, 450);
+      } else {
+        setVoiceState(VOICE_STATES.IDLE);
+      }
+    }
+
+    // ---------- FEATURE ACTIONS (SHADOW, PARALLEL MINDS, WHAT IF, MISSION CONTROL) ----------
+    async function runShadowScan() {
+      if (state.shadow.mode === "Paused") {
+        showToast("Shadow Mode is Paused. Switch to Active or Monitoring first.");
+        return;
+      }
+      state.shadow.scanning = true;
+      renderView();
+      try {
+        const data = await callIntelligence({
+          mode: "shadow_scan",
+          permissions: state.shadow.permissions,
+          projects: state.memories.filter((m) => m.type === "Project"),
+          missions: state.missions,
+          memories: state.memories.slice(0, 6),
+          language: state.language,
+        });
+        state.shadow.lastScan = { ...data, time: new Date().toLocaleTimeString() };
+        if (state.shadow.permissions.voiceAlerts && data.nextStep) speakResponse(data.nextStep);
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        state.shadow.scanning = false;
+        saveStore();
+        renderView();
+      }
+    }
+
+    async function runParallelMinds(query) {
+      const q = String(query || "").trim();
+      if (!q) return;
+      state.parallel = { query: q, running: true, result: null, error: "" };
+      renderView();
+      try {
+        const data = await callIntelligence({
+          mode: "parallel_minds",
+          query: q,
+          memories: retrieveRelevantMemories(q),
+          language: state.language,
+        });
+        state.parallel.result = data;
+        state.usageStats.requests += 1;
+        state.usageStats.totalTokens += data?.usage?.totalTokens || 0;
+        saveStore();
+      } catch (err) {
+        state.parallel.error = err.message;
+      } finally {
+        state.parallel.running = false;
+        renderView();
+      }
+    }
+
+    async function runWhatIf(scenario) {
+      const s = String(scenario || "").trim();
+      if (!s) return;
+      state.whatIf = { ...state.whatIf, scenario: s, running: true, result: null, error: "" };
+      renderView();
+      try {
+        const data = await callIntelligence({
+          mode: "what_if",
+          scenario: s,
+          assumptions: state.whatIf.assumptions,
+          language: state.language,
+        });
+        state.whatIf.result = data;
+        state.usageStats.requests += 1;
+        saveStore();
+      } catch (err) {
+        state.whatIf.error = err.message;
+      } finally {
+        state.whatIf.running = false;
+        renderView();
+      }
+    }
+
+    async function launchMission(objective) {
+      const obj = String(objective || "").trim();
+      if (!obj) return;
+      showToast("VEXA Mission Control planning subtasks...");
+      try {
+        const data = await callIntelligence({
+          mode: "mission_plan",
+          objective: obj,
+          memories: retrieveRelevantMemories(obj),
+          language: state.language,
+        });
+
+        const subtasks = (data.subtasks || []).map((st, idx) => ({
+          id: "sub_" + idx + "_" + Date.now().toString(36),
+          title: st.title,
+          agent: "Assistant",
+          detail: st.detail || "",
+          requiresApproval: Boolean(st.requiresApproval),
+          status: st.requiresApproval ? "AWAITING_APPROVAL" : idx === 0 ? "COMPLETED" : "PENDING",
+        }));
+
+        const mission = {
+          id: "msn_" + Date.now().toString(36),
+          title: data.title || obj,
+          summary: data.summary || "",
+          objective: obj,
+          status: subtasks.some((s) => s.status === "AWAITING_APPROVAL") ? "AWAITING_APPROVAL" : "ACTIVE",
+          progress: Math.round((subtasks.filter((s) => s.status === "COMPLETED").length / Math.max(1, subtasks.length)) * 100),
+          subtasks,
+          createdAt: new Date().toLocaleTimeString(),
+        };
+        state.missions.unshift(mission);
+        addMissionLog("SENTINEL", "info", `Mission launched: ${mission.title}`);
+        saveStore();
+        renderView();
+      } catch (err) {
+        addMissionLog("SENTINEL", "error", err.message);
+        showToast(err.message);
+      }
+    }
+
+    function controlMission(missionId, action, subtaskId = null) {
+      const m = state.missions.find((x) => x.id === missionId);
+      if (!m) return;
+      if (action === "PAUSE") m.status = "PAUSED";
+      if (action === "RESUME") m.status = "ACTIVE";
+      if (action === "CANCEL") m.status = "CANCELLED";
+      if (action === "RETRY") m.status = "ACTIVE";
+      if (action === "ADVANCE") {
+        const next = m.subtasks.find((s) => s.status === "PENDING");
+        if (next) next.status = "COMPLETED";
+        if (m.subtasks.every((s) => s.status === "COMPLETED")) m.status = "COMPLETED";
+      }
+      if (action === "APPROVE_SUB" && subtaskId) {
+        const sub = m.subtasks.find((s) => s.id === subtaskId);
+        if (sub) sub.status = "COMPLETED";
+        m.status = m.subtasks.every((s) => s.status === "COMPLETED") ? "COMPLETED" : "ACTIVE";
+        addMissionLog("SENTINEL", "security", `User approved: ${sub?.title}`);
+      }
+      if (action === "REJECT_SUB" && subtaskId) {
+        const sub = m.subtasks.find((s) => s.id === subtaskId);
+        if (sub) sub.status = "CANCELLED";
+        m.status = "CANCELLED";
+        addMissionLog("SENTINEL", "security", `User rejected: ${sub?.title}`);
+      }
+      const doneCount = m.subtasks.filter((s) => s.status === "COMPLETED").length;
+      m.progress = Math.round((doneCount / Math.max(1, m.subtasks.length)) * 100);
+      saveStore();
+      renderView();
+    }
+
+    // ---------- HUD VISUALIZATION HELPERS ----------
+    function hudVizSvg(t) {
+      const s = (x) => `<svg viewBox="0 0 120 50" preserveAspectRatio="xMidYMid meet" fill="none" stroke="#22e0f5">${x}</svg>`;
+      if (t === "ring") return s('<circle cx="30" cy="25" r="20" stroke-width="4" stroke-dasharray="90 36"/><circle cx="82" cy="25" r="20" stroke-width="2"/><circle cx="82" cy="25" r="13" stroke-width="5" stroke-dasharray="40 40"/>');
+      if (t === "bars") return s('<g class="u" data-k="bars" stroke-width="2"></g>');
+      if (t === "orbit") return s('<ellipse cx="30" cy="25" rx="24" ry="9" transform="rotate(-30 30 25)"/><ellipse cx="30" cy="25" rx="24" ry="9" transform="rotate(30 30 25)"/><circle cx="30" cy="25" r="3" fill="#22e0f5"/><circle cx="85" cy="25" r="19" stroke-dasharray="3 3"/><path d="M70 30q8-14 15 0t15-4" stroke-width="2"/>');
+      if (t === "warn") return s('<path d="M30 6 52 44H8Z" stroke-width="3"/><path d="M30 20v12M30 36v2" stroke-width="3"/><path d="M66 14h46M66 24h36M66 34h42" stroke-width="3" opacity=".6"/>');
+      if (t === "pill") return s('<rect x="6" y="10" width="62" height="30" rx="15" stroke-width="2"/><rect x="10" y="14" width="38" height="22" rx="11" fill="#22e0f5" stroke="none" opacity=".8"/><path d="M78 16h36M78 26h28M78 36h32" stroke-width="3" opacity=".6"/>');
+      if (t === "line") return s('<polyline class="u" data-k="line" stroke-width="2" points=""/><path d="M4 46H116" opacity=".4"/>');
+      if (t === "hatch") return s('<defs><pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="#22e0f5" stroke="none" opacity=".7"/></pattern></defs><rect x="4" y="6" width="112" height="38" stroke-width="2" fill="url(#h)"/>');
+      if (t === "hbars") return s('<g class="u" data-k="hbars" stroke-width="5"></g>');
+      if (t === "folder") return s('<rect x="6" y="10" width="52" height="34" stroke-width="2" fill="#0b5b6e"/><path d="M6 10h18l4 5h30" stroke-width="2"/><path d="M26 20l12 16m0-16L26 36" stroke-width="3"/><path d="M68 16h46M68 26h38M68 36h42" stroke-width="3" opacity=".6"/>');
+      if (t === "vbars") return s('<g class="u" data-k="vbars" stroke-width="7"></g>');
+      return "";
+    }
+
+    function tickHudTelemetry() {
+      if (state.section !== "Home") return;
+      const rnd = (a, b) => a + Math.random() * (b - a);
+      document.querySelectorAll(".u").forEach((g) => {
+        const k = g.dataset.k;
+        let h = "";
+        if (k === "bars") { for (let i = 0; i < 26; i++) { const v = rnd(4, 40); h += `<path d="M${4 + i * 4.4} ${46 - v}V46"/>`; } g.innerHTML = h; }
+        if (k === "vbars") { for (let i = 0; i < 8; i++) { const v = rnd(8, 40); h += `<path d="M${10 + i * 14} ${46 - v}V46"/>`; } g.innerHTML = h; }
+        if (k === "hbars") { for (let i = 0; i < 4; i++) { const v = rnd(30, 110); h += `<path d="M6 ${8 + i * 11}H${v}"/>`; } g.innerHTML = h; }
+        if (k === "line") { let pts = ""; for (let i = 0; i < 13; i++) pts += `${4 + i * 9.3},${rnd(8, 42).toFixed(1)} `; g.setAttribute("points", pts); }
+      });
+    }
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setInterval(tickHudTelemetry, 900);
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById("sidebarNav");
+      nav.innerHTML = NAV_ITEMS.map((item) => {
+        const active = state.section === item.id;
+        return `<button data-nav="${item.id}" type="button" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition ${
+          active ? "bg-[#073444] text-[#e9fdff] border border-[#22e0f5]/60 shadow-[0_0_16px_rgba(34,224,245,0.2)]" : "text-[#8fe9f6]/75 hover:bg-[#052531] hover:text-[#e9fdff]"
+        }"><i data-lucide="${item.icon}" class="h-4 w-4 text-[#22e0f5]"></i><span>${item.id}</span></button>`;
+      }).join("");
+      nav.querySelectorAll("button[data-nav]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const picked = NAV_ITEMS.find((i) => i.id === btn.getAttribute("data-nav"));
+          if (picked && picked.action) { // Agents / Dev Mission open their panels, they are not pages
+            document.getElementById("sidebarNav").classList.add("hidden");
+            const api = picked.action === "profile" ? window.JarvisAccount : window.JarvisMission;
+            if (api && api.toggle) api.toggle();
+            return;
+          }
+          state.section = btn.getAttribute("data-nav");
+          document.getElementById("sidebarNav").classList.add("hidden");
+          render();
+        });
+      });
+    }
+
+    function renderWaveform() {
+      const active = state.voiceState === VOICE_STATES.LISTENING || state.voiceState === VOICE_STATES.SPEAKING;
+      const color = state.voiceState === VOICE_STATES.SPEAKING ? "bg-[#22e0f5]" : "bg-[#8fe9f6]";
+      const heights = [12, 22, 30, 18, 34, 24, 14, 28, 20, 12];
+      return `<div class="flex h-8 items-center justify-center gap-1" aria-hidden="true">
+        ${heights.map((h, i) => `<span class="w-1 rounded-full ${active ? `${color} wave-bar` : "bg-[#0d6a7c]"}" style="height:${active ? h : 6}px; animation-delay:${(i * 0.08).toFixed(2)}s"></span>`).join("")}
+      </div>`;
+    }
+
+
+    async function testPcBridge() {
+      const url = (state.pcBridge.url || "http://127.0.0.1:4100").replace(/\/$/, "");
+      try {
+        const res = await fetch(url + "/health", { headers: { "X-Jarvis-Token": state.pcBridge.token || "" } });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || "Connection failed");
+        state.pcBridge.connected = true;
+        const imgRes = await fetch(url + "/images", { headers: { "X-Jarvis-Token": state.pcBridge.token || "" } });
+        const imgData = await imgRes.json();
+        state.pcBridge.images = imgData.images || [];
+        showToast(`PC Bridge connected! Found ${state.pcBridge.images.length} images.`);
+      } catch (err) {
+        state.pcBridge.connected = false;
+        showToast("PC Bridge unreachable: " + (err?.message || "Start jarvis-pc-agent.mjs on your PC"));
+      }
+      saveStore();
+      renderView();
+    }
+
+    async function buildMissionOnPc(missionId) {
+      const m = state.missions.find((x) => x.id === missionId);
+      if (!m) return;
+      if (!state.pcBridge.token) {
+        showToast("Enter your PC Bridge Token in Settings first.");
+        return;
+      }
+      showToast("Generating website code for your PC...");
+      try {
+        const aiData = await callIntelligence({
+          mode: "unified",
+          message: `Generate a complete, single-file responsive HTML5 website (with embedded Tailwind CDN and clean UI) for: "${m.objective}". Return ONLY valid HTML starting with <!DOCTYPE html>.`,
+          provider: (state.aiChoice || "auto|").split("|")[0] || "auto",
+          model: (state.aiChoice || "auto|").split("|")[1] || "",
+        });
+        if (!aiData || !aiData.reply) throw new Error(aiData?.error || "Code generation failed");
+        let code = aiData.reply.trim();
+        const fence = code.match(/```(?:html)?\s*([\s\S]*?)```/i);
+        if (fence) code = fence[1].trim();
+
+        const url = (state.pcBridge.url || "http://127.0.0.1:4100").replace(/\/$/, "");
+        const pcRes = await fetch(url + "/write-project", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Jarvis-Token": state.pcBridge.token },
+          body: JSON.stringify({
+            projectName: m.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32),
+            files: [{ path: "index.html", content: code }],
+          }),
+        });
+        const pcData = await pcRes.json();
+        if (!pcRes.ok || !pcData.ok) throw new Error(pcData.error || "PC write failed");
+        m.previewUrl = pcData.previewUrl;
+        state.pcBridge.lastPreview = pcData.previewUrl;
+        addMissionLog("Builder", "info", `Built website on PC: ${pcData.projectDir}`);
+        saveStore();
+        showToast("Website built on This PC!");
+        renderView();
+      } catch (err) {
+        addMissionLog("Builder", "error", err.message);
+        showToast(err.message);
+      }
+    }
+
+    function renderHome() {
+      const isListening = state.voiceState === VOICE_STATES.LISTENING;
+      const isProcessing = state.voiceState === VOICE_STATES.PROCESSING;
+      const isResearching = state.voiceState === VOICE_STATES.RESEARCHING;
+      const isExecuting = state.voiceState === VOICE_STATES.EXECUTING;
+      const isCoding = state.voiceState === VOICE_STATES.CODING;
+      const isPreviewing = state.voiceState === VOICE_STATES.PREVIEWING;
+      const isSuccess = state.voiceState === VOICE_STATES.SUCCESS;
+      const isSpeaking = state.voiceState === VOICE_STATES.SPEAKING;
+      const isError = state.voiceState === VOICE_STATES.ERROR;
+      const isWorking = isProcessing || isResearching || isExecuting || isCoding || isPreviewing;
+      const isActive = state.voiceState !== VOICE_STATES.IDLE && !isError;
+
+      const orbSub =
+        isListening ? "listening" :
+        isResearching ? "researching" :
+        isExecuting ? "executing" :
+        isCoding ? "coding" :
+        isPreviewing ? "previewing" :
+        isSuccess ? "complete" :
+        isProcessing ? "thinking" :
+        isSpeaking ? "speaking" :
+        isError ? "error" : "online";
+
+      const Lx = 1.5, Rx = 78.5;
+      const wiresMarkup = HUD_PANELS.map((p, i) => {
+        const r = i >= 5, k = i % 5, top = 3 + k * 19.5;
+        const cy = (top + 7.5) * 6, sx = r ? 785 : 215, tx = 500 + (r ? 1 : -1) * 250 * 0.93, ty = 300 + (cy - 300) * 0.5;
+        const mx = (sx + tx) / 2;
+        const onCls = state.activePanelIndex === i ? " on" : "";
+        return `<path d="M${sx} ${cy}C${mx} ${cy} ${mx} ${ty} ${tx} ${ty}" class="wire${onCls}" data-wire="${i}"/><circle cx="${tx}" cy="${ty}" r="7" class="node${onCls}" data-node="${i}"/>`;
+      }).join("");
+
+      const panelsMarkup = HUD_PANELS.map((p, i) => {
+        const r = i >= 5, k = i % 5, top = 3 + k * 19.5;
+        const onCls = state.activePanelIndex === i ? " on" : "";
+        return `<button type="button" data-hud-panel="${i}" class="hud-panel${r ? " r" : ""}${onCls}" style="top:${top}%;left:${r ? Rx : Lx}%">
+          <div class="viz">${hudVizSvg(p[2])}</div>
+          <div class="tag"><div class="n">${p[0]}</div><div class="l">${p[1]}</div></div>
+        </button>`;
+      }).join("");
+
+      return `
+        <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-4">
+          <div class="flex w-full flex-wrap items-center justify-between gap-2">
+            <div class="font-hud text-[10px] tracking-widest text-[#8fe9f6]/60">J.A.R.V.I.S</div>
+            <div class="flex items-center gap-2">
+            <div class="relative">
+              <button id="modelPickerBtn" type="button" class="flex items-center gap-2 rounded-lg border border-[#22e0f5]/50 bg-[#021720] px-3 py-1.5 text-xs text-[#e9fdff] hover:border-[#22e0f5]">
+                <span class="font-hud text-[9px] rounded bg-[#073444] px-1.5 py-0.5 text-[#22e0f5]">${(AI_MODELS.find((m) => m.value === state.aiChoice) || AI_MODELS[0]).tag}</span>
+                <span>${(AI_MODELS.find((m) => m.value === state.aiChoice) || AI_MODELS[0]).name}</span>
+                <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-[#22e0f5]"></i>
+              </button>
+              ${state.modelMenuOpen ? `
+                <div id="modelPickerMenu" class="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] rounded-xl border border-[#22e0f5]/50 bg-[#021720]/95 p-1.5 shadow-[0_0_28px_rgba(34,224,245,0.25)] backdrop-blur">
+                  <div class="px-2 pt-1 font-hud text-[10px] tracking-widest text-[#22e0f5]">CHOOSE MODEL</div>
+                  <div class="max-h-[60vh] overflow-y-auto">${modelGroupsMarkup("data-pick-model")}</div>
+                </div>
+              ` : ""}
+            </div>
+            <button id="homeGearBtn" type="button" class="rounded-lg border border-[#22e0f5]/40 bg-[#021720] p-1.5 text-[#22e0f5] hover:border-[#22e0f5]" aria-label="Settings"><i data-lucide="settings" class="h-4 w-4"></i></button>
+            </div>
+          </div>
+
+          <div class="w-full ${isActive ? "hud-active" : ""}">
+            <div class="hud-stage">
+              <svg class="hud-core-svg" viewBox="0 0 1000 600" aria-hidden="true">
+                <defs>
+                  <radialGradient id="g" cx="50%" cy="50%" r="50%">
+                    <stop offset="0" stop-color="#22e0f5" stop-opacity=".24" />
+                    <stop offset="1" stop-color="#22e0f5" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <circle cx="500" cy="300" r="290" fill="url(#g)" class="pulse" />
+                <g fill="none" stroke="${isError ? "#fb7185" : "#22e0f5"}">
+                  <circle class="ring e" cx="500" cy="300" r="285" stroke-width="14" stroke-dasharray="1.5 7" opacity=".55" />
+                  <circle cx="500" cy="300" r="262" stroke-width="3" opacity=".9" />
+                  <circle class="ring" cx="500" cy="300" r="244" stroke-width="10" stroke-dasharray="120 30 60 30 200 30" opacity=".35" />
+                  <circle class="ring b" cx="500" cy="300" r="214" stroke-width="2" stroke-dasharray="4 5" opacity=".9" />
+                  <circle class="ring c" cx="500" cy="300" r="190" stroke-width="3" stroke-dasharray="300 60 90 60" opacity=".8" />
+                  <circle cx="500" cy="300" r="165" stroke-width="1.5" opacity=".6" />
+                  <circle class="ring d" cx="500" cy="300" r="150" stroke-width="16" stroke-dasharray="150 28" opacity=".4" />
+                  <circle class="ring b" cx="500" cy="300" r="118" stroke-width="3" stroke-dasharray="40 14 8 14" opacity=".95" />
+                  <circle class="ring" cx="500" cy="300" r="92" stroke-width="22" stroke-dasharray="110 18" opacity=".9" />
+                  <circle cx="500" cy="300" r="62" stroke-width="2" opacity=".9" />
+                  <circle class="ring c" cx="500" cy="300" r="48" stroke-width="5" stroke-dasharray="60 20" opacity=".9" />
+                  <circle cx="500" cy="300" r="30" stroke-width="2" />
+                  <circle cx="500" cy="300" r="16" stroke-width="2" />
+                </g>
+                <g>${wiresMarkup}</g>
+              </svg>
+              ${panelsMarkup}
+              <button id="jarvisCoreBtn" type="button" class="hud-center-btn ${isError ? "state-error" : ""}" aria-label="Tap to speak with J.A.R.V.I.S">
+                <b>J.A.R.V.I.S</b>
+                <span>${orbSub}</span>
+              </button>
+            </div>
+
+            <div class="mt-1 flex flex-col items-center">
+              ${isWorking ? `
+                <div class="flex items-center gap-2 py-1 text-xs text-amber-300">
+                  <span class="think-dot h-2 w-2 rounded-full bg-amber-300"></span>
+                  <span class="think-dot h-2 w-2 rounded-full bg-amber-300" style="animation-delay:0.2s"></span>
+                  <span class="think-dot h-2 w-2 rounded-full bg-amber-300" style="animation-delay:0.4s"></span>
+                  <span class="font-hud text-[11px]">${orbSub.toUpperCase()}...</span>
+                </div>
+              ` : renderWaveform()}
+              ${state.liveTranscript ? `<div class="mt-1.5 max-w-xl text-center text-xs text-[#22e0f5]/90 italic">"${escapeHtml(state.liveTranscript)}"</div>` : ""}
+              ${state.streamingReply || (state.chatMessages.length && state.chatMessages[state.chatMessages.length - 1].role === "assistant") ? `
+                <div id="homeLiveReply" class="mt-2 max-w-2xl rounded-xl border border-[#0d6a7c]/70 bg-[#021720]/80 px-4 py-2.5 text-center text-xs leading-relaxed text-[#e9fdff]">
+                  ${escapeHtml(state.streamingReply || state.chatMessages[state.chatMessages.length - 1].text.slice(0, 360))}
+                  ${!state.streamingReply && state.chatMessages[state.chatMessages.length - 1].url ? ` <a href="${escapeHtml(state.chatMessages[state.chatMessages.length - 1].url)}" target="_blank" rel="noopener" class="text-[#22e0f5] underline ml-1">Open Link</a>` : ""}
+                </div>
+              ` : ""}
+              ${state.micError ? `
+                <div class="mt-1.5 max-w-xl rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-center text-xs text-amber-200">
+                  ${escapeHtml(state.micError)}
+                </div>
+              ` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderShadowMode() {
+      const scan = state.shadow.lastScan;
+      return `
+        <div class="mx-auto w-full max-w-4xl space-y-4">
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-hud text-sm font-bold text-[#e9fdff]">SHADOW MODE — PROACTIVE INTELLIGENCE</h2>
+                <p class="mt-1 text-xs text-[#8fe9f6]/80">Operates strictly within user-approved monitoring permissions.</p>
+              </div>
+              <div class="flex gap-1.5">
+                ${["Active", "Monitoring", "Paused"].map((m) => `
+                  <button type="button" data-shadow-mode="${m}" class="rounded-lg border px-3 py-1.5 text-xs font-medium ${state.shadow.mode === m ? "border-[#22e0f5] bg-[#073444] text-[#e9fdff]" : "border-[#0d6a7c] bg-[#021720] text-[#8fe9f6]/75"}">${m}</button>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="mt-4 grid gap-2 sm:grid-cols-2 text-xs">
+              ${[
+                ["monitorProjects", "Monitor Approved Projects"],
+                ["monitorMissions", "Monitor Mission Control Tasks"],
+                ["monitorMemory", "Monitor Knowledge Universe"],
+                ["voiceAlerts", "Proactive Voice Alerts"],
+              ].map(([k, label]) => `
+                <label class="flex cursor-pointer items-center justify-between rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-2 text-[#e9fdff]">
+                  <span>${label}</span>
+                  <input type="checkbox" data-shadow-perm="${k}" ${state.shadow.permissions[k] ? "checked" : ""} class="accent-[#22e0f5]" />
+                </label>
+              `).join("")}
+            </div>
+
+            <button id="runShadowBtn" type="button" ${state.shadow.scanning ? "disabled" : ""} class="mt-4 rounded-lg border border-[#22e0f5]/60 bg-[#073444] px-4 py-2 text-xs font-medium text-[#e9fdff] hover:bg-[#0d6a7c] disabled:opacity-50">
+              ${state.shadow.scanning ? "Scanning Permitted Context..." : "Run Proactive Scan"}
+            </button>
+          </div>
+
+          ${scan ? `
+            <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5 space-y-3 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-hud text-[#22e0f5]">LATEST INSIGHTS (${scan.time})</span>
+                ${scan.nextStep ? `<button id="shadowToMissionBtn" type="button" class="rounded border border-[#22e0f5]/50 bg-[#021720] px-2.5 py-1 text-[11px] text-[#e9fdff]">Send to Mission Control</button>` : ""}
+              </div>
+              ${scan.nextStep ? `<div class="rounded-lg border border-[#22e0f5]/40 bg-[#021720] p-3 text-[#e9fdff]"><b>Recommended Next Step:</b> ${escapeHtml(scan.nextStep)}</div>` : ""}
+              ${(scan.suggestions || []).length ? `<div><b class="text-[#e9fdff]">Suggestions:</b><ul class="mt-1 list-disc pl-5 space-y-1">${scan.suggestions.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ul></div>` : ""}
+              ${(scan.blockers || []).length ? `<div><b class="text-amber-300">Potential Blockers:</b><ul class="mt-1 list-disc pl-5 space-y-1 text-amber-200">${scan.blockers.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul></div>` : ""}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function renderParallelMinds() {
+      const r = state.parallel.result;
+      return `
+        <div class="mx-auto w-full max-w-4xl space-y-4">
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5">
+            <h2 class="font-hud text-sm font-bold text-[#e9fdff]">PARALLEL MINDS — COLLABORATIVE INTELLIGENCE</h2>
+            <p class="mt-1 text-xs text-[#8fe9f6]/80">Selects up to 3 specialist AI minds, compares findings, detects disagreements, and verifies one consolidated answer.</p>
+            <form id="parallelForm" class="mt-3 flex gap-2">
+              <input id="parallelInput" type="text" value="${escapeHtml(state.parallel.query)}" placeholder="Ask a complex technical, business, or architecture question..." class="min-w-0 flex-1 rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-2 text-xs text-[#e9fdff]" />
+              <button type="submit" ${state.parallel.running ? "disabled" : ""} class="font-hud rounded-lg border border-[#22e0f5]/60 bg-[#073444] px-4 py-2 text-xs font-bold text-[#e9fdff] disabled:opacity-50">${state.parallel.running ? "RUNNING..." : "LAUNCH MINDS"}</button>
+            </form>
+            ${state.parallel.error ? `<div class="mt-2 text-xs text-rose-300">${escapeHtml(state.parallel.error)}</div>` : ""}
+          </div>
+
+          ${r ? `
+            <div class="grid gap-3 md:grid-cols-3">
+              ${(r.minds || []).map((m) => `
+                <div class="rounded-xl border border-[#0d6a7c] bg-[#021720]/90 p-4 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-hud font-bold text-[#22e0f5]">${escapeHtml(m.role)}</span>
+                    <span class="rounded px-1.5 py-0.5 text-[10px] ${m.status === "completed" ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}">${escapeHtml(m.status)}</span>
+                  </div>
+                  <div class="mt-1 text-[10px] text-[#8fe9f6]/70">${escapeHtml(m.provider)} • ${escapeHtml(m.model)}</div>
+                  <div class="mt-2 whitespace-pre-wrap leading-relaxed text-[#e9fdff]">${escapeHtml(m.analysis)}</div>
+                </div>
+              `).join("")}
+            </div>
+            <div class="rounded-xl border border-[#22e0f5]/50 bg-[#052531]/90 p-5 text-xs space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-hud font-bold text-[#22e0f5]">CONSOLIDATED & VERIFIED ANSWER</span>
+                <div class="flex gap-2">
+                  <button id="speakParallelBtn" type="button" class="rounded border border-[#22e0f5]/50 bg-[#021720] px-2.5 py-1 text-[11px] text-[#e9fdff]">Speak</button>
+                  <button id="saveParallelMemBtn" type="button" class="rounded border border-[#0d6a7c] bg-[#021720] px-2.5 py-1 text-[11px] text-[#8fe9f6]">Save Memory</button>
+                </div>
+              </div>
+              <div class="leading-relaxed text-[#e9fdff]">${escapeHtml(r.finalAnswer)}</div>
+              ${(r.disagreements || []).length ? `<div class="text-amber-200"><b>Disagreements Flagged:</b> ${r.disagreements.map(escapeHtml).join(" | ")}</div>` : ""}
+              <div class="text-[11px] text-[#8fe9f6]/80"><b>Verification:</b> ${escapeHtml(r.verification)}</div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function renderWhatIf() {
+      const r = state.whatIf.result;
+      return `
+        <div class="mx-auto w-full max-w-4xl space-y-4">
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5">
+            <h2 class="font-hud text-sm font-bold text-[#e9fdff]">WHAT IF ENGINE — SCENARIO ANALYSIS</h2>
+            <p class="mt-1 text-xs text-[#8fe9f6]/80">Compare Scenario A, B, and C with editable assumptions and risk analysis.</p>
+            <form id="whatIfForm" class="mt-3 flex gap-2">
+              <input id="whatIfInput" type="text" value="${escapeHtml(state.whatIf.scenario)}" placeholder="e.g., What if I launch a SaaS AI business in India?" class="min-w-0 flex-1 rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-2 text-xs text-[#e9fdff]" />
+              <button type="submit" ${state.whatIf.running ? "disabled" : ""} class="font-hud rounded-lg border border-[#22e0f5]/60 bg-[#073444] px-4 py-2 text-xs font-bold text-[#e9fdff] disabled:opacity-50">${state.whatIf.running ? "SIMULATING..." : "ANALYZE"}</button>
+            </form>
+
+            <div class="mt-3">
+              <div class="text-[11px] text-[#8fe9f6]">Assumptions (editable):</div>
+              <div class="mt-1.5 flex flex-wrap gap-1.5">
+                ${state.whatIf.assumptions.map((a, i) => `
+                  <span class="inline-flex items-center gap-1.5 rounded-full border border-[#0d6a7c] bg-[#021720] px-2.5 py-1 text-[11px] text-[#e9fdff]">
+                    ${escapeHtml(a)}
+                    <button type="button" data-del-assumption="${i}" class="text-rose-300">×</button>
+                  </span>
+                `).join("")}
+              </div>
+              <div class="mt-2 flex gap-2">
+                <input id="newAssumptionInput" type="text" placeholder="Add assumption..." class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-2.5 py-1 text-xs text-[#e9fdff]" />
+                <button id="addAssumptionBtn" type="button" class="rounded-lg border border-[#0d6a7c] bg-[#073444] px-3 py-1 text-xs text-[#e9fdff]">Add</button>
+              </div>
+            </div>
+            ${state.whatIf.error ? `<div class="mt-2 text-xs text-rose-300">${escapeHtml(state.whatIf.error)}</div>` : ""}
+          </div>
+
+          ${r ? `
+            <div class="grid gap-3 md:grid-cols-3">
+              ${(r.scenarios || []).map((sc) => `
+                <div class="rounded-xl border border-[#0d6a7c] bg-[#021720]/90 p-4 text-xs space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-hud font-bold text-[#22e0f5]">${escapeHtml(sc.label)}</span>
+                    <span class="rounded bg-[#073444] px-2 py-0.5 text-[10px] text-[#e9fdff]">${escapeHtml(sc.confidence || "Medium")}</span>
+                  </div>
+                  <div class="font-semibold text-[#e9fdff]">${escapeHtml(sc.title || "")}</div>
+                  <p class="text-[#8fe9f6]/90">${escapeHtml(sc.outcome || "")}</p>
+                  <div class="text-emerald-300"><b>Pros:</b> ${(sc.pros || []).map(escapeHtml).join(", ")}</div>
+                  <div class="text-amber-200"><b>Cons:</b> ${(sc.cons || []).map(escapeHtml).join(", ")}</div>
+                </div>
+              `).join("")}
+            </div>
+            <div class="rounded-xl border border-[#22e0f5]/50 bg-[#052531]/90 p-5 text-xs space-y-2">
+              <div><b class="text-amber-300">Risks & Uncertainties:</b> ${(r.risks || []).map(escapeHtml).join(" • ")}</div>
+              <div class="text-[#e9fdff]"><b>Recommended Next Step:</b> ${escapeHtml(r.recommendation)}</div>
+              <div class="text-[10px] text-[#8fe9f6]/60">Note: Scenario comparisons are analytical estimates based on stated assumptions, not guaranteed forecasts.</div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function renderKnowledgeUniverse() {
+      const q = state.memorySearch.toLowerCase();
+      const filtered = state.memories.filter((m) => {
+        const matchType = state.memoryFilter === "ALL" || m.type === state.memoryFilter;
+        const matchQ = !q || `${m.title} ${m.content} ${(m.concepts || []).join(" ")}`.toLowerCase().includes(q);
+        return matchType && matchQ;
+      });
+
+      // Build interactive SVG Knowledge Graph from up to 10 memories
+      const nodes = filtered.slice(0, 8);
+      const graphSvg = nodes.length
+        ? `<svg viewBox="0 0 600 200" class="h-44 w-full rounded-lg border border-[#0d6a7c] bg-[#021720]">
+            <circle cx="300" cy="100" r="24" fill="#073444" stroke="#22e0f5" stroke-width="2" />
+            <text x="300" y="104" text-anchor="middle" fill="#e9fdff" font-size="9" font-family="Orbitron">CORE</text>
+            ${nodes.map((n, idx) => {
+              const angle = (idx / nodes.length) * Math.PI * 2;
+              const x = Math.round(300 + Math.cos(angle) * 195);
+              const y = Math.round(100 + Math.sin(angle) * 72);
+              return `<line x1="300" y1="100" x2="${x}" y2="${y}" stroke="#1aa9c0" stroke-opacity="0.55" />
+                <circle cx="${x}" cy="${y}" r="14" fill="#052531" stroke="#22e0f5" />
+                <text x="${x}" y="${y + 24}" text-anchor="middle" fill="#8fe9f6" font-size="8">${escapeHtml(n.title.slice(0, 14))}</text>`;
+            }).join("")}
+          </svg>`
+        : `<div class="rounded-lg border border-[#0d6a7c] bg-[#021720] p-6 text-center text-xs text-[#8fe9f6]/70">No memories stored yet. Add a memory or upload a document below.</div>`;
+
+      return `
+        <div class="mx-auto w-full max-w-4xl space-y-4">
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-hud text-sm font-bold text-[#e9fdff]">KNOWLEDGE UNIVERSE</h2>
+                <p class="text-xs text-[#8fe9f6]/80">Persistent, searchable memory & concept graph with user privacy control.</p>
+              </div>
+              <label class="flex cursor-pointer items-center gap-2 text-xs text-[#e9fdff]">
+                <input id="memConsentToggle" type="checkbox" ${state.memoryEnabled ? "checked" : ""} class="accent-[#22e0f5]" />
+                <span>Memory Capture Enabled</span>
+              </label>
+            </div>
+
+            ${graphSvg}
+
+            <div class="flex flex-wrap gap-2 text-xs">
+              <input id="memSearchInput" type="text" value="${escapeHtml(state.memorySearch)}" placeholder="Search memories or concepts..." class="min-w-0 flex-1 rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-1.5 text-[#e9fdff]" />
+              <select id="memTypeFilter" class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-2.5 py-1.5 text-[#e9fdff]">
+                ${["ALL", "Conversation", "Project", "Preference", "Decision", "Document"].map((t) => `<option value="${t}" ${state.memoryFilter === t ? "selected" : ""}>${t}</option>`).join("")}
+              </select>
+              <label class="cursor-pointer rounded-lg border border-[#22e0f5]/50 bg-[#073444] px-3 py-1.5 text-[#e9fdff]">
+                Upload Doc
+                <input id="memFileUpload" type="file" accept=".txt,.md,.json,.csv" class="hidden" />
+              </label>
+            </div>
+
+            <form id="addMemForm" class="grid gap-2 sm:grid-cols-4 text-xs">
+              <select id="newMemType" class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-2.5 py-1.5 text-[#e9fdff]">
+                <option value="Project">Project</option>
+                <option value="Preference">Preference</option>
+                <option value="Decision">Decision</option>
+              </select>
+              <input id="newMemTitle" type="text" placeholder="Title..." class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-2.5 py-1.5 text-[#e9fdff]" />
+              <input id="newMemContent" type="text" placeholder="Details to remember..." class="sm:col-span-2 rounded-lg border border-[#0d6a7c] bg-[#021720] px-2.5 py-1.5 text-[#e9fdff]" />
+              <button type="submit" class="sm:col-span-4 rounded-lg border border-[#22e0f5]/50 bg-[#073444] py-1.5 font-medium text-[#e9fdff]">Save to Knowledge Universe</button>
+            </form>
+          </div>
+
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-hud font-bold text-[#e9fdff]">SHARED CONVERSATION HISTORY (${state.chatMessages.length})</h3>
+                <p class="text-[11px] text-[#8fe9f6]/70">Stored locally in this browser (localStorage). Server-side storage is stateless unless a database is configured.</p>
+              </div>
+              <div class="flex gap-2">
+                <button id="exportChatBtn" type="button" class="rounded border border-[#22e0f5]/50 bg-[#021720] px-2.5 py-1 text-[#e9fdff]">Export JSON</button>
+                <button id="clearChatBtn" type="button" class="rounded border border-rose-500/40 bg-[#021720] px-2.5 py-1 text-rose-300">Clear History</button>
+              </div>
+            </div>
+            <input id="chatSearchInput" type="text" value="${escapeHtml(state.chatSearch)}" placeholder="Search conversation history..." class="w-full rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-1.5 text-[#e9fdff]" />
+            <div class="max-h-48 overflow-y-auto space-y-1.5">
+              ${state.chatMessages.slice().reverse().filter((c) => !state.chatSearch || String(c.text || "").toLowerCase().includes(state.chatSearch.toLowerCase())).slice(0, 30).map((c) => `
+                <div class="rounded-lg border border-[#0d6a7c]/60 bg-[#021720] px-3 py-2">
+                  <span class="text-[10px] text-[#22e0f5]">${c.role === "user" ? "YOU" : "J.A.R.V.I.S"}${c.mode ? " · " + escapeHtml(c.mode) : ""} · ${escapeHtml(c.time || "")}</span>
+                  <div class="text-[#e9fdff] mt-0.5">${escapeHtml(String(c.text || "").slice(0, 280))}</div>
+                </div>
+              `).join("") || "<div class='text-[#8fe9f6]/60'>No conversation turns yet.</div>"}
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            ${filtered.map((m) => `
+              <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-3.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="rounded bg-[#073444] px-2 py-0.5 text-[10px] text-[#22e0f5]">${escapeHtml(m.type)}</span>
+                    <b class="text-[#e9fdff]">${escapeHtml(m.title)}</b>
+                  </div>
+                  <button type="button" data-del-mem="${m.id}" class="text-rose-300 hover:text-rose-200">Delete</button>
+                </div>
+                <p class="mt-1.5 text-[#8fe9f6]/90">${escapeHtml(m.content)}</p>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMissionControl() {
+      return `
+        <div class="mx-auto w-full max-w-4xl space-y-4">
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5">
+            <h2 class="font-hud text-sm font-bold text-[#e9fdff]">MISSION CONTROL — TASK ORCHESTRATION</h2>
+            <p class="mt-1 text-xs text-[#8fe9f6]/80">Decomposes objectives into specialized agent subtasks with explicit approval gates.</p>
+            <form id="missionForm" class="mt-3 flex gap-2">
+              <input id="missionInput" type="text" placeholder="e.g., Build a premium business website or launch a SaaS app..." class="min-w-0 flex-1 rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-2 text-xs text-[#e9fdff]" />
+              <button type="submit" class="font-hud rounded-lg border border-[#22e0f5]/60 bg-[#073444] px-4 py-2 text-xs font-bold text-[#e9fdff]">LAUNCH</button>
+            </form>
+          </div>
+
+          <div class="space-y-3">
+            ${state.missions.map((m) => `
+              <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-4 text-xs space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="font-semibold text-[#e9fdff]">${escapeHtml(m.title)}</div>
+                    <div class="text-[11px] text-[#8fe9f6]/75">${escapeHtml(m.summary)}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="rounded bg-[#073444] px-2 py-0.5 text-[10px] text-[#22e0f5]">${escapeHtml(m.status)} • ${m.progress}%</span>
+                    <button type="button" data-build-pc="${m.id}" class="rounded border border-emerald-400/50 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">Build on PC</button>
+                    <button type="button" data-msn="${m.id}:ADVANCE" class="rounded border border-[#22e0f5]/50 px-2 py-0.5 text-[10px] text-[#e9fdff]">Step</button>
+                    <button type="button" data-msn="${m.id}:${m.status === "PAUSED" ? "RESUME" : "PAUSE"}" class="rounded border border-[#0d6a7c] px-2 py-0.5 text-[10px] text-[#8fe9f6]">${m.status === "PAUSED" ? "Resume" : "Pause"}</button>
+                    <button type="button" data-msn="${m.id}:RETRY" class="rounded border border-[#0d6a7c] px-2 py-0.5 text-[10px] text-[#8fe9f6]">Retry</button>
+                    <button type="button" data-msn="${m.id}:CANCEL" class="rounded border border-rose-500/40 px-2 py-0.5 text-[10px] text-rose-300">Cancel</button>
+                  </div>
+                </div>
+                ${m.previewUrl ? `<div class="text-[11px] text-emerald-300">PC Preview: <a href="${escapeHtml(m.previewUrl)}" target="_blank" rel="noopener" class="underline">${escapeHtml(m.previewUrl)}</a></div>` : ""}
+                <div class="h-1.5 w-full rounded-full bg-[#021720]"><div class="h-1.5 rounded-full bg-[#22e0f5]" style="width:${m.progress}%"></div></div>
+                <div class="space-y-1.5">
+                  ${m.subtasks.map((s) => `
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#0d6a7c]/60 bg-[#021720] px-3 py-2">
+                      <div>
+                        <span class="font-hud text-[10px] text-[#22e0f5]">[${escapeHtml(s.agent)}]</span>
+                        <span class="text-[#e9fdff]"> ${escapeHtml(s.title)}</span>
+                      </div>
+                      <div class="flex items-center gap-1.5">
+                        ${s.status === "AWAITING_APPROVAL" ? `
+                          <button type="button" data-sub-approve="${m.id}:${s.id}" class="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-300">Approve</button>
+                          <button type="button" data-sub-reject="${m.id}:${s.id}" class="rounded bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-300">Reject</button>
+                        ` : `<span class="text-[10px] text-[#8fe9f6]/75">${escapeHtml(s.status)}</span>`}
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+
+          ${state.missionLogs.length ? `
+            <div class="rounded-xl border border-[#0d6a7c] bg-[#021720] p-4 font-mono text-[11px] space-y-1">
+              ${state.missionLogs.slice(0, 10).map((l) => `<div><span class="text-[#8fe9f6]/60">${escapeHtml(l.time)}</span> <span class="text-[#22e0f5]">[${escapeHtml(l.agent)}]</span> ${escapeHtml(l.message)}</div>`).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      const voiceOptions = state.availableVoices.map((v) =>
+        `<option value="${escapeHtml(v.voiceURI)}" ${state.voiceUri === v.voiceURI ? "selected" : ""}>${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
+      ).join("");
+
+      return `
+        <div class="mx-auto w-full max-w-2xl space-y-4">
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5">
+            <h2 class="font-hud text-sm font-bold text-[#e9fdff]">Voice Output & Conversation Settings</h2>
+            <p class="mt-1 text-xs text-[#8fe9f6]/80">Secret API keys stay on Vercel Environment Variables—never stored in browser JavaScript.</p>
+
+            <div class="mt-4 space-y-4 text-xs">
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-[#e9fdff]">Speech Language</label>
+                  <select id="voiceLangSelect" class="mt-1 w-full rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-2 text-[#e9fdff]">
+                    <option value="en-IN" ${state.language === "en-IN" ? "selected" : ""}>English (IN)</option>
+                    <option value="en-US" ${state.language === "en-US" ? "selected" : ""}>English (US)</option>
+                    <option value="ta-IN" ${state.language === "ta-IN" ? "selected" : ""}>Tamil (தமிழ்)</option>
+                    <option value="auto" ${state.language === "auto" ? "selected" : ""}>Auto</option>
+                  </select>
+                </div>
+                <div class="flex items-end pb-2">
+                  <label class="flex cursor-pointer items-center gap-2 text-[#e9fdff]">
+                    <input id="continuousToggle" type="checkbox" ${state.continuousMode ? "checked" : ""} class="accent-[#22e0f5]" />
+                    <span>Continuous Conversation</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[#e9fdff]">TTS Engine</label>
+                <select id="setTtsEngine" class="mt-1 w-full rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-2 text-[#e9fdff]">
+                  <option value="auto" ${state.ttsEngine === "auto" ? "selected" : ""}>Auto (ElevenLabs if configured, else Browser)</option>
+                  <option value="browser" ${state.ttsEngine === "browser" ? "selected" : ""}>Browser SpeechSynthesis Only</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[#e9fdff]">Browser Voice Selection</label>
+                <select id="setVoiceUri" class="mt-1 w-full rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-2 text-[#e9fdff]">
+                  <option value="">Auto-select (English / Tamil)</option>
+                  ${voiceOptions}
+                </select>
+              </div>
+
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-[#e9fdff]">Speech Speed: <span id="rateVal">${state.speechRate.toFixed(1)}x</span></label>
+                  <input id="setRate" type="range" min="0.7" max="1.5" step="0.1" value="${state.speechRate}" class="mt-2 w-full accent-[#22e0f5]" />
+                </div>
+                <div>
+                  <label class="block text-[#e9fdff]">Volume: <span id="volVal">${Math.round(state.speechVolume * 100)}%</span></label>
+                  <input id="setVolume" type="range" min="0" max="1" step="0.1" value="${state.speechVolume}" class="mt-2 w-full accent-[#22e0f5]" />
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2 pt-2">
+                <button id="testVoiceBtn" type="button" class="rounded-lg border border-[#22e0f5]/60 bg-[#073444] px-4 py-2 text-xs font-medium text-[#e9fdff]">Test Voice Output</button>
+                <button id="backHomeBtn" type="button" class="rounded-lg border border-[#0d6a7c] px-4 py-2 text-xs text-[#8fe9f6]">Back to Home</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5 text-xs space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="font-hud font-bold text-[#e9fdff]">Model Settings</div>
+              <span class="rounded bg-[#021720] px-2 py-0.5 text-[10px] text-[#22e0f5]">${(AI_MODELS.find((m) => m.value === state.aiChoice) || AI_MODELS[0]).name}</span>
+            </div>
+            <div class="text-[#8fe9f6]/80">Choose which AI model answers you. Applies to chat and voice.</div>
+            <div class="max-h-80 overflow-y-auto rounded-lg border border-[#0d6a7c]/60 bg-[#021720]/60 p-1">${modelGroupsMarkup("data-set-model")}</div>
+          </div>
+
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5 text-xs space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="font-hud font-bold text-[#e9fdff]">Local PC Bridge (This PC Access)</div>
+              <span class="rounded px-2 py-0.5 text-[10px] ${state.pcBridge.connected ? "bg-emerald-500/20 text-emerald-300" : "bg-[#021720] text-[#8fe9f6]/70"}">${state.pcBridge.connected ? "Connected" : "Offline"}</span>
+            </div>
+            <p class="text-[#8fe9f6]/80">Run <code class="text-[#22e0f5]">node jarvis-pc-agent.mjs</code> on your PC to grant safe access to Pictures &amp; build websites locally.</p>
+            <div class="grid gap-2 sm:grid-cols-2">
+              <input id="pcUrlInput" type="text" value="${escapeHtml(state.pcBridge.url)}" placeholder="http://127.0.0.1:4100" class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-1.5 text-[#e9fdff]" />
+              <input id="pcTokenInput" type="password" value="${escapeHtml(state.pcBridge.token)}" placeholder="Paste PC Pairing Token..." class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-1.5 text-[#e9fdff]" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="testPcBtn" type="button" class="rounded-lg border border-[#22e0f5]/60 bg-[#073444] px-4 py-1.5 font-medium text-[#e9fdff]">Connect &amp; Scan PC</button>
+              <button id="pcSysBtn" type="button" class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-1.5 text-[#8fe9f6]">Refresh System Stats</button>
+              <button id="pcShotBtn" type="button" class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-1.5 text-[#8fe9f6]">Capture Screenshot</button>
+              <button id="pcAppBtn" type="button" class="rounded-lg border border-[#0d6a7c] bg-[#021720] px-3 py-1.5 text-[#8fe9f6]">Open Approved App</button>
+            </div>
+            ${state.pcBridge.systemStats ? `<div class="rounded-lg border border-[#0d6a7c]/60 bg-[#021720] p-2.5 text-[11px] space-y-1">
+              <div><b>System:</b> ${escapeHtml(state.pcBridge.systemStats.system?.platform || "")} (${escapeHtml(state.pcBridge.systemStats.system?.arch || "")}) · ${escapeHtml(state.pcBridge.systemStats.system?.hostname || "")}</div>
+              <div><b>CPU:</b> ${state.pcBridge.systemStats.cpu?.usagePercent}% (${state.pcBridge.systemStats.cpu?.cores} cores) · <b>RAM:</b> ${state.pcBridge.systemStats.ram?.usedGB}/${state.pcBridge.systemStats.ram?.totalGB} GB (${state.pcBridge.systemStats.ram?.usedPercent}%)</div>
+              <div><b>Battery:</b> ${state.pcBridge.systemStats.battery?.available ? `${state.pcBridge.systemStats.battery.percent}% (${escapeHtml(state.pcBridge.systemStats.battery.status)})` : "AC / Desktop"}</div>
+            </div>` : ""}
+            ${state.pcBridge.images.length ? `<div class="text-[11px] text-[#8fe9f6]">Images found: ${state.pcBridge.images.slice(0, 8).map((im) => escapeHtml(im.name)).join(", ")}</div>` : ""}
+          </div>
+
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5 text-xs space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="font-hud font-bold text-[#e9fdff]">Local AI (Optional Ollama)</div>
+              <button id="probeOllamaBtn" type="button" class="rounded border border-[#22e0f5]/50 bg-[#021720] px-2.5 py-1 text-[11px] text-[#e9fdff]">Check Local Ollama</button>
+            </div>
+            <div class="text-[#8fe9f6]/80">Set <code class="text-[#22e0f5]">OLLAMA_BASE_URL=http://127.0.0.1:11434</code> for local runs. Optional—never breaks Vercel deployment.</div>
+            ${state.ollama.checked ? `<div class="text-[11px] ${state.ollama.connected ? "text-emerald-300" : "text-amber-300"}">${state.ollama.connected ? `Connected · Models: ${(state.ollama.models || []).join(", ") || "none installed"}` : escapeHtml(state.ollama.error || "Not connected")}</div>` : ""}
+          </div>
+
+          <div class="rounded-xl border border-[#0d6a7c] bg-[#052531]/90 p-5 text-xs space-y-1.5">
+            <div class="font-hud font-bold text-[#e9fdff]">VEXA INTELLIGENCE Backend Status</div>
+            <div>Providers: Kimi (${state.backend.providers?.kimi ? "ON" : "OFF"}), Gemini (${state.backend.providers?.gemini ? "ON" : "OFF"}), Groq (${state.backend.providers?.groq ? "ON" : "OFF"}), OpenRouter (${state.backend.providers?.openrouter ? "ON" : "OFF"}), OpenAI (${state.backend.providers?.openai ? "ON" : "OFF"}), Ollama (${state.backend.providers?.ollama ? "ON" : "OFF"})</div>
+            <div>ElevenLabs TTS: <span class="${state.backend.ttsConfigured ? "text-emerald-400" : "text-[#8fe9f6]/70"}">${state.backend.ttsConfigured ? "Enabled via Server" : "Browser SpeechSynthesis active"}</span></div>
+            <div>Session Usage: ${state.usageStats.requests} requests • ${state.usageStats.totalTokens} tokens</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderView() {
+      document.getElementById("sectionTitle").textContent = state.section;
+      const topBar = document.getElementById("topHeaderBar");
+      if (topBar) {
+        topBar.classList.toggle("hidden", state.section === "Home");
+        topBar.classList.toggle("flex", state.section !== "Home");
+      }
+
+      const root = document.getElementById("viewContainer");
+
+      if (state.section === "Home") {
+        root.innerHTML = renderHome();
+        tickHudTelemetry();
+        document.getElementById("jarvisCoreBtn").addEventListener("click", handleMicButtonClick);
+        document.getElementById("homeGearBtn").addEventListener("click", () => { state.section = "Settings"; render(); });
+        root.querySelectorAll("button[data-hud-panel]").forEach((btn) => {
+          btn.addEventListener("click", () => { state.activePanelIndex = Number(btn.getAttribute("data-hud-panel")); renderView(); });
+        });
+        document.getElementById("modelPickerBtn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.modelMenuOpen = !state.modelMenuOpen;
+          renderView();
+        });
+        root.querySelectorAll("button[data-pick-model]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.aiChoice = btn.getAttribute("data-pick-model");
+            state.modelMenuOpen = false;
+            saveStore();
+            renderView();
+          });
+        });
+      } else if (state.section === "Shadow Mode") {
+        root.innerHTML = renderShadowMode();
+        root.querySelectorAll("button[data-shadow-mode]").forEach((b) => {
+          b.addEventListener("click", () => { state.shadow.mode = b.getAttribute("data-shadow-mode"); saveStore(); renderView(); });
+        });
+        root.querySelectorAll("input[data-shadow-perm]").forEach((inp) => {
+          inp.addEventListener("change", (e) => { state.shadow.permissions[inp.getAttribute("data-shadow-perm")] = e.target.checked; saveStore(); });
+        });
+        document.getElementById("runShadowBtn").addEventListener("click", runShadowScan);
+        const s2m = document.getElementById("shadowToMissionBtn");
+        if (s2m) s2m.addEventListener("click", () => { state.section = "Mission Control"; launchMission(state.shadow.lastScan.nextStep); render(); });
+      } else if (state.section === "Parallel Minds") {
+        root.innerHTML = renderParallelMinds();
+        document.getElementById("parallelForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          runParallelMinds(document.getElementById("parallelInput").value);
+        });
+        const sp = document.getElementById("speakParallelBtn");
+        if (sp) sp.addEventListener("click", () => { unlockAudioAndSpeech(); speakResponse(state.parallel.result.finalAnswer); });
+        const sm = document.getElementById("saveParallelMemBtn");
+        if (sm) sm.addEventListener("click", () => {
+          addMemoryRecord({ type: "Decision", title: state.parallel.query, content: state.parallel.result.finalAnswer });
+          showToast("Saved to Knowledge Universe.");
+        });
+      } else if (state.section === "What If Engine") {
+        root.innerHTML = renderWhatIf();
+        document.getElementById("whatIfForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          runWhatIf(document.getElementById("whatIfInput").value);
+        });
+        document.getElementById("addAssumptionBtn").addEventListener("click", () => {
+          const v = document.getElementById("newAssumptionInput").value.trim();
+          if (v) { state.whatIf.assumptions.push(v); renderView(); }
+        });
+        root.querySelectorAll("button[data-del-assumption]").forEach((b) => {
+          b.addEventListener("click", () => { state.whatIf.assumptions.splice(Number(b.getAttribute("data-del-assumption")), 1); renderView(); });
+        });
+      } else if (state.section === "Knowledge Universe") {
+        root.innerHTML = renderKnowledgeUniverse();
+        document.getElementById("memConsentToggle").addEventListener("change", (e) => { state.memoryEnabled = e.target.checked; saveStore(); });
+        document.getElementById("chatSearchInput").addEventListener("input", (e) => { state.chatSearch = e.target.value; renderView(); });
+        document.getElementById("exportChatBtn").addEventListener("click", () => {
+          const blob = new Blob([JSON.stringify({ chatMessages: state.chatMessages, memories: state.memories, reminders: state.reminders }, null, 2)], { type: "application/json" });
+          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "jarvis-conversation-export.json"; a.click();
+        });
+        document.getElementById("clearChatBtn").addEventListener("click", () => { state.chatMessages = []; saveStore(); renderView(); showToast("Conversation history cleared."); });
+        document.getElementById("memSearchInput").addEventListener("input", (e) => { state.memorySearch = e.target.value; renderView(); });
+        document.getElementById("memTypeFilter").addEventListener("change", (e) => { state.memoryFilter = e.target.value; renderView(); });
+        document.getElementById("memFileUpload").addEventListener("change", async (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const text = await f.text();
+          addMemoryRecord({ type: "Document", title: f.name, content: text.slice(0, 1000) });
+          showToast(`Stored ${f.name} in Knowledge Universe.`);
+          renderView();
+        });
+        document.getElementById("addMemForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const t = document.getElementById("newMemTitle").value.trim();
+          const c = document.getElementById("newMemContent").value.trim();
+          if (!t || !c) return;
+          addMemoryRecord({ type: document.getElementById("newMemType").value, title: t, content: c });
+          renderView();
+        });
+        root.querySelectorAll("button[data-del-mem]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const id = b.getAttribute("data-del-mem");
+            state.memories = state.memories.filter((m) => m.id !== id);
+            saveStore();
+            renderView();
+          });
+        });
+      } else if (state.section === "Mission Control") {
+        root.innerHTML = renderMissionControl();
+        document.getElementById("missionForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const inp = document.getElementById("missionInput");
+          const v = inp.value.trim();
+          if (!v) return;
+          inp.value = "";
+          launchMission(v);
+        });
+        root.querySelectorAll("button[data-build-pc]").forEach((b) => {
+          b.addEventListener("click", () => buildMissionOnPc(b.getAttribute("data-build-pc")));
+        });
+        root.querySelectorAll("button[data-msn]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const [id, act] = b.getAttribute("data-msn").split(":");
+            controlMission(id, act);
+          });
+        });
+        root.querySelectorAll("button[data-sub-approve]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const [mid, sid] = b.getAttribute("data-sub-approve").split(":");
+            controlMission(mid, "APPROVE_SUB", sid);
+          });
+        });
+        root.querySelectorAll("button[data-sub-reject]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const [mid, sid] = b.getAttribute("data-sub-reject").split(":");
+            controlMission(mid, "REJECT_SUB", sid);
+          });
+        });
+      } else if (state.section === "Settings") {
+        root.innerHTML = renderSettings();
+        document.getElementById("voiceLangSelect").addEventListener("change", (e) => { state.language = e.target.value; saveStore(); });
+        document.getElementById("continuousToggle").addEventListener("change", (e) => { state.continuousMode = e.target.checked; saveStore(); });
+        document.getElementById("setTtsEngine").addEventListener("change", (e) => { state.ttsEngine = e.target.value; saveStore(); });
+        document.getElementById("setVoiceUri").addEventListener("change", (e) => { state.voiceUri = e.target.value; saveStore(); });
+        document.getElementById("setRate").addEventListener("input", (e) => {
+          state.speechRate = parseFloat(e.target.value);
+          document.getElementById("rateVal").textContent = `${state.speechRate.toFixed(1)}x`;
+          saveStore();
+        });
+        document.getElementById("setVolume").addEventListener("input", (e) => {
+          state.speechVolume = parseFloat(e.target.value);
+          document.getElementById("volVal").textContent = `${Math.round(state.speechVolume * 100)}%`;
+          saveStore();
+        });
+        document.getElementById("testVoiceBtn").addEventListener("click", () => { unlockAudioAndSpeech(); speakResponse("J.A.R.V.I.S 2.0 powered by VEXA Intelligence is online."); });
+        document.getElementById("testPcBtn").addEventListener("click", () => {
+          state.pcBridge.url = document.getElementById("pcUrlInput").value.trim() || "http://127.0.0.1:4100";
+          state.pcBridge.token = document.getElementById("pcTokenInput").value.trim();
+          saveStore();
+          testPcBridge();
+        });
+        document.getElementById("backHomeBtn").addEventListener("click", () => { state.section = "Home"; render(); });
+        root.querySelectorAll("button[data-set-model]").forEach((btn) => {
+          btn.addEventListener("click", () => { state.aiChoice = btn.getAttribute("data-set-model"); saveStore(); renderView(); });
+        });
+        document.getElementById("probeOllamaBtn").addEventListener("click", probeOllamaClient);
+        document.getElementById("pcSysBtn").addEventListener("click", async () => {
+          try { state.pcBridge.systemStats = await pcBridgeAction("/system"); saveStore(); renderView(); }
+          catch (e) { showToast(e.message); }
+        });
+        document.getElementById("pcShotBtn").addEventListener("click", async () => {
+          if (!confirm("Allow JARVIS PC Bridge to capture a screenshot and save it to your Pictures folder?")) return;
+          try { const d = await pcBridgeAction("/screenshot", "POST", { approved: true }); showToast(`Screenshot saved: ${d.filename}`); }
+          catch (e) { showToast(e.message); }
+        });
+        document.getElementById("pcAppBtn").addEventListener("click", async () => {
+          const app = prompt("Enter approved app name (vscode, chrome, edge, firefox, terminal, files, calculator, notepad):");
+          if (!app) return;
+          try { const d = await pcBridgeAction("/open-app", "POST", { app: app.trim() }); showToast(`Opened ${d.opened}`); }
+          catch (e) { showToast(e.message); }
+        });
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function render() {
+      renderSidebar();
+      renderView();
+    }
+
+    document.addEventListener("click", () => { if (state.modelMenuOpen) { state.modelMenuOpen = false; renderView(); } });
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => { document.getElementById("sidebarNav").classList.toggle("hidden"); });
+    document.getElementById("voiceBtn").addEventListener("click", handleMicButtonClick);
+    document.getElementById("muteBtn").addEventListener("click", toggleMute);
+    document.getElementById("stopAllBtn").addEventListener("click", stopAll);
+    document.getElementById("headerSettingsBtn").addEventListener("click", () => { state.section = "Settings"; render(); });
+
+    render();
+    checkBackendHealth();
+  </script>
+  <script src="studio.js"></script>
+  <script src="studio-ui.js"></script>
+  <script src="mission.js"></script>
+  <script src="jarvis-theme.js"></script>
+  <script src="account.js"></script>
+</body>
+</html>
